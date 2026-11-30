@@ -177,7 +177,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     const projectFilter: Record<string, unknown> = {
       _id: mongoose.isValidObjectId(resolvedProjectId) ? new mongoose.Types.ObjectId(resolvedProjectId) : resolvedProjectId,
     };
-    const project = await Project.collection.findOne(projectFilter, { projection: { workspaceId: 1, workspace_id: 1 } });
+    const project = await Project.collection.findOne(projectFilter, { projection: { workspaceId: 1, workspace_id: 1, taskStatuses: 1 } });
     if (!project) return NextResponse.json({ success: false, error: 'Project not found' }, { status: 404 });
 
     const workspaceId = project.workspaceId || project.workspace_id;
@@ -185,6 +185,17 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     const userId = (session.user as { id: string }).id;
     const allowed = await hasWorkspaceAccess(userId, String(workspaceId));
     if (!allowed) return NextResponse.json({ success: false, error: 'Forbidden task access' }, { status: 403 });
+
+    // Moving a task to another project requires access to that project too.
+    let nextProjectId: mongoose.Types.ObjectId | undefined;
+    if (body.projectId !== undefined && String(body.projectId) !== resolvedProjectId) {
+      if (!mongoose.isValidObjectId(String(body.projectId))) return NextResponse.json({ success: false, error: 'Invalid project id' }, { status: 400 });
+      nextProjectId = new mongoose.Types.ObjectId(String(body.projectId));
+      const target = await Project.collection.findOne({ _id: nextProjectId }, { projection: { workspaceId: 1, workspace_id: 1 } });
+      if (!target || !(await hasWorkspaceAccess(userId, String(target.workspaceId || target.workspace_id)))) {
+        return NextResponse.json({ success: false, error: 'Forbidden project access' }, { status: 403 });
+      }
+    }
 
     const projectTaskStatuses = normalizeProjectTaskStatuses(project.taskStatuses || DEFAULT_PROJECT_TASK_STATUSES);
     const nextStatus = normalizeTaskStatusForProject(normalizeStatus(body.status || String(currentTask.status || 'TODO')), projectTaskStatuses);
@@ -196,20 +207,39 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       : undefined;
     const nextAssigneeIds = incomingAssignees === undefined ? previousAssigneeIds : normalizeAssigneeIds(incomingAssignees);
     const nextPrimaryAssigneeId = nextAssigneeIds[0] || undefined;
-    const currentProjectId = currentTask.projectId || currentTask.project_id;
+    // Always store ids as ObjectIds (see scripts/v3-normalize-data.mjs) so task queries can use their indexes.
+    const currentProjectId = nextProjectId || (mongoose.isValidObjectId(resolvedProjectId) ? new mongoose.Types.ObjectId(resolvedProjectId) : resolvedProjectId);
+    const toObjectIds = (ids: string[]) => ids.map((value) => new mongoose.Types.ObjectId(value));
+    // Dates arrive as ISO strings; store real Dates so sorting and range queries work. An explicit null clears the field.
+    const dateField = (key: 'dueDate' | 'startDate' | 'endDate', fallback: unknown) => {
+      if (!(key in body)) return fallback;
+      const value = body[key];
+      if (value === null || value === '') return null;
+      const parsed = new Date(String(value));
+      return Number.isNaN(parsed.getTime()) ? fallback : parsed;
+    };
     const updatePayload: Record<string, unknown> = {
       title: body.title ?? currentTask.title,
       description: body.description ?? currentTask.description ?? '',
-      dueDate: body.dueDate ?? currentTask.dueDate ?? currentTask.due_date,
-      startDate: body.startDate ?? currentTask.startDate ?? currentTask.start_date,
-      endDate: body.endDate ?? currentTask.endDate ?? currentTask.end_date,
-      assigneeId: nextPrimaryAssigneeId,
-      assigneeIds: nextAssigneeIds,
-      projectId: body.projectId ?? currentProjectId,
+      dueDate: dateField('dueDate', currentTask.dueDate ?? currentTask.due_date),
+      startDate: dateField('startDate', currentTask.startDate ?? currentTask.start_date),
+      endDate: dateField('endDate', currentTask.endDate ?? currentTask.end_date),
+      assigneeId: nextPrimaryAssigneeId ? new mongoose.Types.ObjectId(nextPrimaryAssigneeId) : undefined,
+      assigneeIds: toObjectIds(nextAssigneeIds),
+      projectId: currentProjectId,
       status: nextStatus,
       priority: body.priority ? String(body.priority).toUpperCase() : String(currentTask.priority || 'MEDIUM').toUpperCase(),
-      subtasks: body.subtasks ?? currentTask.subtasks ?? [],
+      subtasks: Array.isArray(body.subtasks)
+        ? (body.subtasks as Array<{ title?: unknown; isCompleted?: unknown; dueDate?: unknown }>)
+            .filter((item) => String(item?.title || '').trim())
+            .map((item) => ({
+              title: String(item.title).trim().slice(0, 300),
+              isCompleted: Boolean(item.isCompleted),
+              ...(item.dueDate && !Number.isNaN(new Date(String(item.dueDate)).getTime()) ? { dueDate: new Date(String(item.dueDate)) } : {}),
+            }))
+        : currentTask.subtasks ?? [],
       timeSpent: body.timeSpent ?? currentTask.timeSpent ?? 0,
+      updatedAt: new Date(),
     };
 
     // Auto-fill lifecycle dates while still allowing manual edits from the client.
@@ -238,7 +268,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
         priority: toLegacyPriority(String(updatePayload.priority || currentTask.priority)),
       };
 
-      if (body.projectId) legacyPayload.project_id = body.projectId;
+      if (nextProjectId) legacyPayload.project_id = String(nextProjectId);
 
       if (nextPrimaryAssigneeId) {
         const targetUser = await User.findById(nextPrimaryAssigneeId, { email: 1 }).lean();

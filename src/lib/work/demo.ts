@@ -1,0 +1,100 @@
+import { normalizeProjectTaskStatuses, DEFAULT_PROJECT_TASK_STATUSES } from '@/lib/taskStatuses';
+import { isDoneStatus, isOverdue, projectHealth, statsFor, workspaceHealth } from './metrics';
+import type { Person, ProjectDetail, ProjectSummary, TaskItem, WorkspaceDetail, WorkspaceSummary } from './types';
+
+/**
+ * Sample data for reviewing the interface without a database (local development only).
+ * Enabled only with EMS_DEMO_DATA=1, and always ignored on Vercel.
+ */
+export function isDemoMode() {
+  return process.env.EMS_DEMO_DATA === '1' && !process.env.VERCEL && process.env.NODE_ENV !== 'test';
+}
+
+const day = (n: number) => { const d = new Date(); d.setUTCHours(12, 0, 0, 0); d.setUTCDate(d.getUTCDate() + n); return d.toISOString(); };
+const id = (n: number) => n.toString(16).padStart(24, '0');
+
+const PEOPLE: Person[] = [
+  ['Rashmi Tharuka', 'Founder'], ['Nipuni', 'Data analyst'], ['Afrah', 'Client success'], ['Arafat', 'CV writer'],
+  ['Methsara', 'Content lead'], ['Nirdusha', 'Outreach & SEO'], ['Haritha', 'Community coordinator'], ['Isuru', 'Community programme'],
+].map(([name, title], i) => ({ id: id(0x100 + i), name, title, email: `${name.split(' ')[0].toLowerCase()}@dreamshift.example` }));
+const P = (i: number) => PEOPLE[i].id;
+
+const WS = [
+  { id: id(0x200), name: 'Career Services', owner: 0, members: [0, 2, 3, 1] },
+  { id: id(0x201), name: 'Marketing & Content', owner: 4, members: [4, 5, 0] },
+  { id: id(0x202), name: 'Community Program', owner: 0, members: [6, 7, 0] },
+  { id: id(0x203), name: 'Data Platform', owner: 1, members: [1, 0] },
+];
+const PROJECTS = [
+  { id: id(0x300), ws: 0, name: 'December intake — CV programme', owner: 0, deadline: day(18), description: 'Templates, onboarding and ATS resources for the December client intake.' },
+  { id: id(0x301), ws: 0, name: 'Client progress reports', owner: 2, deadline: day(3) },
+  { id: id(0x302), ws: 0, name: 'Invest Victoria partnership', owner: 0, deadline: day(12) },
+  { id: id(0x303), ws: 1, name: 'LinkedIn & Instagram content', owner: 4, deadline: day(31) },
+  { id: id(0x304), ws: 1, name: 'Website & SEO', owner: 5, deadline: day(24) },
+  { id: id(0x305), ws: 2, name: 'Career talk series', owner: 6, deadline: day(6) },
+  { id: id(0x306), ws: 2, name: 'Bootcamp speakers', owner: 7, deadline: day(-1) },
+  { id: id(0x307), ws: 3, name: 'Pulse analytics', owner: 1, deadline: day(15) },
+];
+type Raw = [project: number, title: string, status: string, priority: TaskItem['priority'], assignees: number[], due: number, start: number, logged: number, subs: [number, number]];
+const RAW: Raw[] = [
+  [0, 'Rewrite CV template pack', 'IN_PROGRESS', 'URGENT', [0], 0, -3, 3600, [3, 6]],
+  [0, 'CV highlights — batch 4', 'IN_REVIEW', 'MEDIUM', [3], 1, -2, 14700, [8, 8]],
+  [0, 'Onboarding pack for December intake', 'TODO', 'HIGH', [2], 3, 1, 0, [0, 3]],
+  [0, 'ATS keyword guide — IT roles', 'TODO', 'MEDIUM', [3], 4, 2, 0, [0, 0]],
+  [0, 'Mock interview slots for December', 'DONE', 'LOW', [2], -3, -6, 3000, [0, 0]],
+  [0, 'Cover letter pairings', 'BLOCKED', 'HIGH', [0, 3], 2, -1, 1200, [1, 4]],
+  [1, 'November progress reports — 12 clients', 'IN_PROGRESS', 'HIGH', [2, 0], 0, -4, 22200, [3, 5]],
+  [1, 'Automate branded Word reports', 'BLOCKED', 'HIGH', [1], 2, -5, 10800, [2, 3]],
+  [1, 'Client follow-up calls — week 49', 'TODO', 'MEDIUM', [2], -1, -2, 0, [0, 0]],
+  [2, 'Invest Victoria follow-up deck', 'IN_PROGRESS', 'HIGH', [0], -3, -8, 7800, [2, 4]],
+  [2, 'Prep call notes', 'TODO', 'LOW', [0], 1, 0, 0, [0, 0]],
+  [3, 'Carousel: 5 visa myths', 'TODO', 'MEDIUM', [4], 0, -1, 0, [0, 0]],
+  [3, 'Newsletter — December edition', 'IN_PROGRESS', 'MEDIUM', [4], 2, -2, 2700, [1, 3]],
+  [4, 'Backlink outreach — 20 sites', 'IN_PROGRESS', 'MEDIUM', [5], 5, -4, 9000, [2, 3]],
+  [4, 'Blog header images — batch 2', 'TODO', 'LOW', [4], -1, -4, 0, [0, 0]],
+  [5, 'Career talk #14 — recruiter panel', 'IN_PROGRESS', 'HIGH', [6, 7], 6, -5, 3600, [1, 3]],
+  [5, 'Reply to 3 recruiter invites', 'TODO', 'MEDIUM', [0], 0, 0, 0, [0, 0]],
+  [6, 'Bootcamp speaker shortlist', 'TODO', 'HIGH', [7], 1, -6, 0, [0, 0]],
+  [6, 'Speaker outreach — round 2', 'IN_PROGRESS', 'MEDIUM', [7, 6], 7, -1, 1800, [0, 0]],
+  [7, 'Pulse dashboard QA — week 48', 'IN_REVIEW', 'HIGH', [1, 0], 0, -2, 2400, [2, 3]],
+  [7, 'Stripe revenue tile', 'IN_PROGRESS', 'MEDIUM', [1], 4, -3, 6000, [0, 0]],
+];
+const TASKS: TaskItem[] = RAW.map(([p, title, status, priority, a, due, start, logged, [done, total]], i) => ({
+  id: id(0x400 + i), projectId: PROJECTS[p].id, title, status, priority, assigneeIds: a.map(P), dueDate: day(due), startDate: day(start),
+  createdAt: day(start - 1), updatedAt: day(-(i % 5)), timeSpent: logged, subtaskDone: done, subtaskTotal: total,
+}));
+const statuses = normalizeProjectTaskStatuses(DEFAULT_PROJECT_TASK_STATUSES);
+
+function projectSummary(p: typeof PROJECTS[number]): ProjectSummary {
+  const stats = statsFor(TASKS.filter(t => t.projectId === p.id));
+  const base = { id: p.id, name: p.name, description: p.description, deadline: p.deadline, status: 'ACTIVE' as const, ownerId: P(p.owner), stats };
+  return { ...base, health: projectHealth(base) };
+}
+function wsSummary(i: number): WorkspaceSummary {
+  const w = WS[i];
+  const projects = PROJECTS.filter(p => p.ws === i);
+  const stats = statsFor(TASKS.filter(t => projects.some(p => p.id === t.projectId)));
+  return { id: w.id, name: w.name, ownerId: P(w.owner), memberIds: w.members.map(P), projectCount: projects.length, stats, healthScore: workspaceHealth(stats, projects.map(p => projectSummary(p).health)) };
+}
+
+export const demoWorkspaces = () => ({ workspaces: WS.map((_, i) => wsSummary(i)), people: PEOPLE });
+
+export function demoWorkspaceDetail(workspaceId: string): WorkspaceDetail | null {
+  const i = WS.findIndex(w => w.id === workspaceId);
+  if (i < 0) return null;
+  const projects = PROJECTS.filter(p => p.ws === i);
+  const tasks = TASKS.filter(t => projects.some(p => p.id === t.projectId));
+  const open = tasks.filter(t => !isDoneStatus(t.status));
+  return {
+    workspace: wsSummary(i), projects: projects.map(projectSummary), people: PEOPLE, canManage: true,
+    members: WS[i].members.map((m, k) => { const mine = open.filter(t => t.assigneeIds.includes(P(m))); return { userId: P(m), role: k === 0 ? 'OWNER' : k === 1 ? 'WORKSPACE_ADMIN' : 'EMPLOYEE', openTasks: mine.length, overdueTasks: mine.filter(t => isOverdue(t)).length }; }),
+    upcoming: [...open].sort((a, b) => a.dueDate!.localeCompare(b.dueDate!)).slice(0, 6),
+    recent: [...tasks].sort((a, b) => b.updatedAt!.localeCompare(a.updatedAt!)).slice(0, 6),
+  };
+}
+
+export function demoProjectDetail(projectId: string): ProjectDetail | null {
+  const p = PROJECTS.find(x => x.id === projectId);
+  if (!p) return null;
+  return { project: { ...projectSummary(p), startDate: day(-14), taskStatuses: statuses }, workspace: { id: WS[p.ws].id, name: WS[p.ws].name }, tasks: TASKS.filter(t => t.projectId === p.id), people: PEOPLE };
+}

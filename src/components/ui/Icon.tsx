@@ -6,6 +6,8 @@ import {
   ArrowDown01Icon, ArrowRight01Icon, ArrowLeft01Icon, Cancel01Icon, MoreHorizontalIcon, Menu01Icon,
   Logout03Icon, UserIcon, UserGroupIcon, CheckmarkCircle02Icon, Alert02Icon, InformationCircleIcon,
   Copy01Icon, Refresh01Icon, Download04Icon, Wifi01Icon, WifiOff01Icon, Timer02Icon,
+  KanbanIcon, LeftToRightListBulletIcon, ChartGanttIcon, ChartBarLineIcon, Delete02Icon, PencilEdit02Icon,
+  Flag02Icon, Link01Icon, Tick02Icon, UserAdd01Icon, MessageMultiple01Icon, FilterHorizontalIcon, Copy02Icon,
 } from '@hugeicons/core-free-icons';
 
 /** One registry so every screen uses the same Hugeicons glyph for the same idea. */
@@ -18,6 +20,9 @@ const ICONS = {
   menu: Menu01Icon, logout: Logout03Icon, user: UserIcon, users: UserGroupIcon, success: CheckmarkCircle02Icon,
   error: Alert02Icon, info: InformationCircleIcon, copy: Copy01Icon, refresh: Refresh01Icon, download: Download04Icon,
   online: Wifi01Icon, offline: WifiOff01Icon, timer: Timer02Icon,
+  board: KanbanIcon, list: LeftToRightListBulletIcon, timeline: ChartGanttIcon, workload: ChartBarLineIcon,
+  trash: Delete02Icon, edit: PencilEdit02Icon, flag: Flag02Icon, link: Link01Icon, check: Tick02Icon,
+  invite: UserAdd01Icon, discussion: MessageMultiple01Icon, filter: FilterHorizontalIcon, duplicate: Copy02Icon,
 } as const;
 
 export type IconName = keyof typeof ICONS;

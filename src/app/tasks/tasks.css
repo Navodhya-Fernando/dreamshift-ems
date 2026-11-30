@@ -196,7 +196,7 @@
   height: 100%;
   background: var(--pop);
   backdrop-filter: var(--blur);
-  -webkit-backdrop-filter: var(--blur);
+ 
   border-left: 1px solid var(--border);
   display: flex;
   flex-direction: column;

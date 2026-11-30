@@ -7,7 +7,7 @@ EMS 3.0 rebuilds the app as a project-management and time-tracking system (Click
 | Phase | Scope | Status |
 |---|---|---|
 | 0. Foundations | Design tokens, light/dark/auto theme, glass app shell (sidebar, top-bar timer, ⌘K palette, inbox count, offline indicator), loading skeletons, performance fixes, data-normalisation script | **Done** |
-| 1. Work | Workspace → Project → Task hierarchy; Board, List, Timeline views; task side panel; custom statuses; server-rendered data | Next |
+| 1. Work | Workspace → Project → Task hierarchy; Board, List, Timeline, Workload and Discussion views; task side panel; custom statuses; server-rendered data | **Done** |
 | 2. Time | Timer, weekly timesheet, approvals, idle detection | |
 | 3. Offline & notifications | Offline queue for changes, inbox redesign, push rules, quiet hours | |
 | 4. Integrations | Google Calendar (webhooks), Meet, Drive, Gmail, Tasks; then Notion, Jira, Slack, GitHub; ClickUp and Clockify importers | |
@@ -34,6 +34,25 @@ EMS 3.0 rebuilds the app as a project-management and time-tracking system (Click
 - The sidebar uses a light `/api/sidebar?lite=1` response (names and counts only, no task aggregation).
 - FullCalendar, the largest dependency, now loads only when the calendar renders (calendar page −55 KB gzipped). Unused `chart.js`, `react-chartjs-2` and dead files were removed.
 - MongoDB connections fail fast (8 s) instead of hanging requests for 30 s, with a bounded pool.
+
+## Phase 1 — what changed
+
+**Server-rendered work pages.** `/workspaces`, `/projects/workspace/[id]` and `/projects/[id]` are now server components. They read MongoDB directly through `src/lib/work/data.ts` (batched queries on the canonical ObjectId fields), so the page arrives with its data instead of loading a shell and then calling three APIs. Health, progress and overdue maths live in `src/lib/work/metrics.ts` (tested in `tests/work-metrics.test.mjs`).
+
+**Workspaces.** Directory cards show a 0–100 health score, progress, open and overdue tasks, logged time and members. A workspace page has KPIs, a projects table (status, owner, progress, deadline), upcoming deadlines, recent changes, members with roles and open work (admins can invite), and the weekly report.
+
+**Projects.** One page with five views, kept in the URL (`?view=list`):
+- **Board**: columns follow the project's own statuses; drag cards between them, quick-add at the foot of each column.
+- **List**: sortable table with inline status changes and one-click complete.
+- **Timeline**: five-week Gantt from start to due dates with a today line; move two weeks at a time.
+- **Workload**: tasks per person split by status, with overdue counts and logged time.
+- **Discussion**: the project thread.
+
+Filters (title, assignee incl. "Assigned to me", priority) apply to Board, List and Timeline. Clicking a task opens a side panel (`?task=<id>`, so it can be linked): title, status, assignees, priority, dates, time tracked, start/stop the timer, description, subtasks, comments, duplicate, delete and open the full page. Edits are optimistic and roll back with a message if the save fails. The **Project** menu edits details, statuses and template, duplicates or deletes (type the name to confirm).
+
+**Fixes.** Task updates now store dates as real dates (they were saved as text) and an explicit empty date clears it; subtasks are validated; `updatedAt` is set on every edit. The CSS build was dropping the unprefixed `backdrop-filter` wherever the `-webkit-` form was also written, so Chrome and Edge showed no glass blur; the prefixed lines are removed and the build adds them.
+
+**Reviewing without a database.** `EMS_DEMO_DATA=1` makes the three work pages render sample data. It is ignored on Vercel and in tests, so it can never show sample data in production.
 
 ## Database normalisation (run before Phase 1 ships)
 
