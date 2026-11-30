@@ -1,5 +1,6 @@
 import { monitored } from '@/lib/routeTelemetry';
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
+import { kickRecurringTasks } from '@/lib/recurringKick';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import dbConnect from '@/lib/mongoose';
@@ -29,6 +30,22 @@ async function handleGET(req:Request) {
     const userId = (session.user as { id: string }).id;
     const accessibleWorkspaceIds = await getAccessibleWorkspaceIds(userId);
 
+    const params = new URL(req.url).searchParams;
+    // Every page loads the sidebar, so it is a good moment to catch up on recurring tasks (throttled, runs after the response).
+    after(() => kickRecurringTasks());
+
+    if (params.get('lite') === '1') {
+      // Navigation only needs names and project counts: one small query each, no project documents, no task aggregation.
+      const [ws, counts] = await Promise.all([
+        Workspace.collection.find({ _id: { $in: accessibleWorkspaceIds.map(id => new Workspace.base.Types.ObjectId(id)) } }, { projection: { name: 1 } }).sort({ updatedAt: -1 }).toArray(),
+        Project.collection.aggregate<{ _id: string; n: number }>([
+          { $group: { _id: { $toString: { $ifNull: ['$workspaceId', '$workspace_id'] } }, n: { $sum: 1 } } },
+        ]).toArray(),
+      ]);
+      const countBy = new Map(counts.map(c => [c._id, c.n]));
+      return NextResponse.json({ success: true, data: ws.map(w => ({ id: w._id, name: w.name, projectsCount: countBy.get(String(w._id)) || 0 })) }, { status: 200, headers: { 'Cache-Control': 'private, max-age=30, stale-while-revalidate=300' } });
+    }
+
     const workspaces = await Workspace.find({ _id: { $in: accessibleWorkspaceIds } }).sort({ updatedAt: -1 }).lean();
 
     const workspaceKeys = workspaces.flatMap(ws => [ws._id, String(ws._id)]);
@@ -40,11 +57,6 @@ async function handleGET(req:Request) {
       const key = String(p.workspaceId || p.workspace_id || '');
       const group = grouped.get(key);
       if (group) group.push(p); else grouped.set(key, [p]);
-    }
-    const params = new URL(req.url).searchParams;
-    if (params.get('lite') === '1') {
-      // Navigation only needs names and counts: skip the per-project task aggregation.
-      return NextResponse.json({ success: true, data: workspaces.map(ws => ({ id: ws._id, name: ws.name, projectsCount: (grouped.get(String(ws._id)) || []).length })) }, { status: 200, headers: { 'Cache-Control': 'private, max-age=30' } });
     }
     const includeAll = params.get('all') === '1';
     const visible = (group:typeof allProjects) => includeAll ? group : group.slice(0,5);

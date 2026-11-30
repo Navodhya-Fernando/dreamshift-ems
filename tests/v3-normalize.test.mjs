@@ -70,3 +70,14 @@ test('apply then restore returns every document to its original state', async ()
   fs.unlinkSync(file);
   assert.equal(BSON.EJSON.stringify(data.tasks, { relaxed: false }), BSON.EJSON.stringify(original, { relaxed: false }));
 });
+
+test('dates stored as text become real dates; empty text clears; bad text is left alone', () => {
+  const set = patch({ projectId: p1, assigneeIds: [u1], status: 'TODO', dueDate: '2026-12-04T06:30:00.000Z', startDate: '', endDate: 'someday', subtasks: [{ title: 'a', dueDate: '2026-12-01' }, { title: 'b' }] });
+  assert.ok(set.dueDate instanceof Date && set.dueDate.toISOString() === '2026-12-04T06:30:00.000Z');
+  assert.equal(set.startDate, null);
+  assert.ok(!('endDate' in set));
+  assert.ok(set.subtasks[0].dueDate instanceof Date);
+  assert.deepEqual(set.subtasks[1], { title: 'b' });
+  const pset = patch({ workspaceId: w1, deadline: '2026-12-18', createdAt: new Date() }, projectRules);
+  assert.ok(pset.deadline instanceof Date && !('createdAt' in pset));
+});
