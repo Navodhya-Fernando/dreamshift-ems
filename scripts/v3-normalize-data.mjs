@@ -13,7 +13,7 @@
  * Safety: additive only. It sets missing canonical fields and converts string ids to ObjectIds;
  * it never deletes documents or removes the legacy fields, so the current app keeps working.
  * Take a backup (or Atlas snapshot) before --apply all the same.
- * Reads MONGODB_URI and DB_NAME from the environment (or .env.local).
+ * Reads MONGODB_URI and DB_NAME from .env in the project folder (or .env.local, or the shell).
  */
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -22,11 +22,18 @@ import { MongoClient, ObjectId } from 'mongodb';
 const APPLY = process.argv.includes('--apply');
 const BATCH = 500;
 
-function loadEnvFile() {
-  if (!fs.existsSync('.env.local')) return;
-  for (const line of fs.readFileSync('.env.local', 'utf8').split('\n')) {
-    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
-    if (m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^['"]|['"]$/g, '');
+/** Reads .env (then .env.local for anything still missing). Variables already set in the shell win. */
+function loadEnvFiles() {
+  for (const file of ['.env', '.env.local']) {
+    if (!fs.existsSync(file)) continue;
+    for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
+      const m = line.match(/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/);
+      if (!m || line.trim().startsWith('#') || process.env[m[1]]) continue;
+      let value = m[2];
+      if (/^(['"]).*\1$/.test(value)) value = value.slice(1, -1);
+      else value = value.replace(/\s+#.*$/, '');
+      process.env[m[1]] = value;
+    }
   }
 }
 
@@ -103,9 +110,10 @@ async function run(db, collection, rules) {
 }
 
 async function main() {
-  loadEnvFile();
+  loadEnvFiles();
   const uri = process.env.MONGODB_URI;
-  if (!uri) { console.error('MONGODB_URI is not set.'); process.exit(1); }
+  if (!uri) { console.error('MONGODB_URI is not set. Add it to .env in the project folder.'); process.exit(1); }
+  if (!/^mongodb(\+srv)?:\/\//.test(uri)) { console.error('MONGODB_URI must start with mongodb:// or mongodb+srv:// — check the value in .env.'); process.exit(1); }
   const client = new MongoClient(uri, { serverSelectionTimeoutMS: 10000 });
   await client.connect();
   const db = client.db(process.env.DB_NAME || 'dreamshift');

@@ -40,8 +40,8 @@ EMS 3.0 rebuilds the app as a project-management and time-tracking system (Click
 Old Streamlit records store ids as strings, use snake_case fields and identify assignees by email or name, which forces every query to match several ways and skip indexes. `scripts/v3-normalize-data.mjs` copies those values into the canonical fields.
 
 ```bash
-npm run db:normalize            # dry run: prints what would change, writes nothing
+npm run db:normalize            # dry run (uses .env): prints what would change, writes nothing
 npm run db:normalize -- --apply # after taking an Atlas snapshot
 ```
 
-It is additive: it never deletes documents or legacy fields, ambiguous names are never guessed, and each applied run is recorded in `migration_runs`. Tests: `tests/v3-normalize.test.mjs`.
+It reads `MONGODB_URI` and `DB_NAME` from `.env` in the project folder. It is additive: it never deletes documents or legacy fields, ambiguous names are never guessed, and each applied run is recorded in `migration_runs`. Tests: `tests/v3-normalize.test.mjs`.
