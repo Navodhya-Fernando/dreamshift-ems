@@ -3,6 +3,7 @@
 import React, { useMemo } from 'react';
 import Image from 'next/image';
 import { signOut } from 'next-auth/react';
+import { clearOfflineData } from '@/lib/offline';
 import { Mail, Shield, Calendar, CheckSquare, Clock, TrendingUp, Activity, LogOut, ChevronRight, Building2, Link as LinkIcon, Briefcase, AlertCircle } from 'lucide-react';
 import DataStatusBanner from '@/components/ui/DataStatusBanner';
 import { formatDisplayDate } from '@/lib/date';
@@ -190,7 +191,7 @@ export default function ProfilePage() {
             </div>
 
             <div className="profile-card-actions">
-              <button className="btn btn-ghost w-full justify-center" style={{ color: '#EF4444' }} onClick={() => signOut()}>
+              <button className="btn btn-ghost w-full justify-center" style={{ color: '#EF4444' }} onClick={async () => { await clearOfflineData(); await signOut(); }}>
                 <LogOut size={13} /> Sign out
               </button>
             </div>

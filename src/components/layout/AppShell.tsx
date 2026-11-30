@@ -4,6 +4,7 @@ import { usePathname } from 'next/navigation';
 import Sidebar from './Sidebar';
 import TimerProvider from './TimerProvider';
 import IdleWatcher from '@/components/time/IdleWatcher';
+import OfflineSync from './OfflineSync';
 import ShellTopbar from './ShellTopbar';
 import ToastViewport from '@/components/ui/ToastViewport';
 import { useCachedApi } from '@/lib/useCachedApi';
@@ -48,6 +49,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         </div>
         <ToastViewport />
         <IdleWatcher />
+        <OfflineSync />
       </div>
     </TimerProvider>
   );
