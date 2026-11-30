@@ -26,6 +26,9 @@
   --edge: light-dark(rgba(255, 255, 255, .7), rgba(150, 185, 255, .14));
   --shadow: light-dark(rgba(20, 30, 60, .16), rgba(0, 4, 16, .6));
   --blur: blur(34px) saturate(185%);
+  /* opaque surface for dialogs: a dialog inside a blurred overlay cannot blur the page itself */
+  --sheet: light-dark(#fbfbfd, #121a2c);
+  --scrim: light-dark(rgba(20, 25, 40, .28), rgba(0, 4, 14, .6));
 
   /* the foreground as an RGB triplet, for translucent overlays: rgba(var(--fg-rgb), .06) */
   --fg-rgb: 0, 0, 0;

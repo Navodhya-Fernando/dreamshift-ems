@@ -186,3 +186,13 @@ input[type="date"], input[type="datetime-local"], input[type="time"] { color-sch
   .ds-tb { padding: 0 10px; gap: 6px; }
 }
 @media (max-width: 520px) { .ds-tb .btn-primary span { display: none; } .ds-timer { padding-left: 10px; } }
+
+/* Dialogs: one look everywhere. The overlay blurs the page; the dialog itself is opaque, because a
+   backdrop-filter nested inside a blurred overlay cannot reach the page and leaves it see-through. */
+:is(.blade-overlay, .modal-overlay, .modal-backdrop, .admin-modal-backdrop) { background: var(--scrim); backdrop-filter: blur(6px) saturate(120%); }
+:is(.blade-overlay, .modal-overlay, .modal-backdrop, .admin-modal-backdrop) > :is(.card, .ws-settings-modal, .group-modal, .admin-modal, .task-blade, form) {
+  background: var(--sheet); backdrop-filter: none; border: 1px solid var(--hair); color: var(--ink);
+  box-shadow: 0 40px 100px var(--shadow), inset 0 1px 0 var(--hi);
+}
+:is(.blade-overlay, .modal-overlay, .modal-backdrop, .admin-modal-backdrop) :is(.input, input, select, textarea):not([type="checkbox"]):not([type="radio"]) { background-color: light-dark(#fff, #18223a); }
+.blade-overlay > form.card { border-radius: 18px; }

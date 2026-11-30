@@ -491,9 +491,11 @@
 
 .message-bubble {
   position: relative;
-  max-width: min(68ch, 70%);
-  padding: 14px 15px 12px;
-  border-radius: 22px;
+  max-width: min(68ch, 72%);
+  min-width: 0;
+  padding: 9px 13px 8px;
+  border-radius: 18px;
+  overflow-wrap: anywhere;
   border: 1px solid rgba(148, 163, 184, 0.14);
   background: var(--card2);
   color: var(--ink);
@@ -522,17 +524,24 @@
 
 .message-time {
   font-size: 11px;
-  color: rgba(226, 232, 240, 0.74);
+  color: var(--ink3);
 }
+
+.message-bubble.self .message-time { color: rgba(255, 255, 255, .78); }
 
 .message-content {
   white-space: pre-wrap;
-  line-height: 1.62;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  hyphens: auto;
+  line-height: 1.45;
   font-size: 14px;
+  text-wrap: pretty;
 }
 
 .message-link {
   color: var(--acc-ink);
+  overflow-wrap: anywhere;
   text-decoration: underline;
   text-underline-offset: 2px;
   font-weight: 600;
@@ -972,3 +981,11 @@
     padding: 18px;
   }
 }
+
+/* Fine-tuning pass */
+.messages-rail-actions { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+.messages-rail-actions .chip-button { white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+.messages-rail-actions select { min-width: 0; text-overflow: ellipsis; }
+.empty-thread { min-height: 0; align-content: center; max-width: 440px; margin: auto; text-align: center; display: grid; justify-items: center; gap: 8px; padding: 32px 28px; }
+.empty-thread p { margin: 0; color: var(--ink3); line-height: 1.5; }
+.thread-stack:not(.has-thread) { min-height: 100%; display: grid; place-items: center; }

@@ -383,7 +383,7 @@
 }
 
 .card-title { font-size: 13px; font-weight: 600; color: var(--text-primary); }
-.card-subtitle { font-size: 10px; color: var(--text-disabled); font-family: 'SF Mono', monospace; margin-top: 2px; }
+.card-subtitle { font-size: 12px; color: var(--ink3); margin-top: 2px; }
 
 /* Trend */
 .trend-chart {
@@ -652,3 +652,8 @@
     justify-content: flex-start;
   }
 }
+
+/* KPI cards: the number leads, the label sits under it (styles were only defined on other pages). */
+.analytics-kpi .kpi-icon { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; flex: none; }
+.analytics-kpi .kpi-value { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; color: var(--ink); font-variant-numeric: tabular-nums; }
+.analytics-kpi .kpi-label { font-size: 12.5px; color: var(--ink3); margin-top: 2px; }

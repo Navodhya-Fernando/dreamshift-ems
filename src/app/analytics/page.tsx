@@ -328,7 +328,7 @@ export default function IntelligenceSuite() {
                       <div className="analytics-task-subtitle">{task.projectName}</div>
                     </div>
                     <div className="analytics-task-meta">
-                      <span className="analytics-task-date">{task.dueDate ? new Date(task.dueDate).toLocaleDateString() : 'No due date'}</span>
+                      <span className="analytics-task-date">{task.dueDate ? new Date(task.dueDate).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'No due date'}</span>
                       <span className={`badge badge-${task.status === 'done' ? 'done' : task.status === 'in_progress' ? 'doing' : 'todo'}`}>
                         {task.status === 'in_progress' ? 'In Progress' : task.status === 'done' ? 'Done' : 'To Do'}
                       </span>
@@ -379,7 +379,7 @@ export default function IntelligenceSuite() {
                     <div className="analytics-task-subtitle">{item.projectName}</div>
                   </div>
                   <div className="analytics-deadline-meta">
-                    <span className="analytics-task-date">{item.dueDate ? new Date(item.dueDate).toLocaleDateString() : '—'}</span>
+                    <span className="analytics-task-date">{item.dueDate ? new Date(item.dueDate).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</span>
                     <span className="badge">{item.status === 'in_progress' ? 'In Progress' : item.status === 'done' ? 'Done' : 'To Do'}</span>
                   </div>
                 </div>
