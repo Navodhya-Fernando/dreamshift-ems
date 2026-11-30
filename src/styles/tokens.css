@@ -1,0 +1,90 @@
+/*
+ * DreamShift EMS 3.0 design tokens.
+ * Light is the default; dark is a deep-navy palette. The `data-theme` attribute on <html>
+ * (set before first paint by ThemeScript) forces a theme; without it the OS setting wins.
+ */
+:root {
+  color-scheme: light dark;
+
+  /* text */
+  --ink: light-dark(#1d1d1f, #f5f7fb);
+  --ink2: light-dark(#48484d, #c3cee0);
+  --ink3: light-dark(#66666b, #8d9ab0);
+
+  /* lines */
+  --hair: light-dark(rgba(0, 0, 0, .08), rgba(160, 190, 255, .12));
+  --hair2: light-dark(rgba(0, 0, 0, .05), rgba(160, 190, 255, .07));
+
+  /* glass surfaces */
+  --win: light-dark(rgba(250, 250, 252, .62), rgba(13, 18, 30, .66));
+  --side: light-dark(rgba(236, 238, 244, .48), rgba(20, 28, 46, .42));
+  --card: light-dark(rgba(255, 255, 255, .62), rgba(120, 160, 230, .06));
+  --card2: light-dark(rgba(255, 255, 255, .86), rgba(130, 170, 240, .1));
+  --well: light-dark(rgba(0, 0, 0, .045), rgba(140, 180, 255, .08));
+  --pop: light-dark(rgba(252, 252, 253, .86), rgba(17, 24, 40, .88));
+  --hi: light-dark(rgba(255, 255, 255, .9), rgba(170, 200, 255, .14));
+  --edge: light-dark(rgba(255, 255, 255, .7), rgba(150, 185, 255, .14));
+  --shadow: light-dark(rgba(20, 30, 60, .16), rgba(0, 4, 16, .6));
+  --blur: blur(34px) saturate(185%);
+  /* opaque surface for dialogs: a dialog inside a blurred overlay cannot blur the page itself */
+  --sheet: light-dark(#fbfbfd, #121a2c);
+  --scrim: light-dark(rgba(20, 25, 40, .28), rgba(0, 4, 14, .6));
+
+  /* the foreground as an RGB triplet, for translucent overlays: rgba(var(--fg-rgb), .06) */
+  --fg-rgb: 0, 0, 0;
+
+  /* accent & semantic colours */
+  --acc: #0071e3;
+  --acc-hover: #0077ed;
+  --acc-ink: light-dark(#0062c4, #4aa3ff);
+  --acc-soft: light-dark(rgba(0, 113, 227, .11), rgba(10, 132, 255, .2));
+  --green: light-dark(#1f8f3a, #30d158);
+  --green-soft: light-dark(rgba(40, 167, 69, .13), rgba(48, 209, 88, .16));
+  --orange: light-dark(#b35c00, #ff9f0a);
+  --orange-soft: light-dark(rgba(255, 149, 0, .15), rgba(255, 159, 10, .17));
+  --red: light-dark(#c9271b, #ff6961);
+  --red-soft: light-dark(rgba(255, 59, 48, .12), rgba(255, 69, 58, .17));
+  --purple: light-dark(#7d3fc9, #d08cff);
+  --purple-soft: light-dark(rgba(175, 82, 222, .13), rgba(191, 90, 242, .18));
+  --gray: light-dark(#8a8a8f, #8e8e93);
+
+  /* shape & type */
+  --r-sm: 6px;
+  --r-md: 9px;
+  --r-lg: 12px;
+  --r-xl: 16px;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", Inter, "Segoe UI", system-ui, sans-serif;
+  --t: 150ms ease;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+
+  /* ── Legacy aliases: pages not yet redesigned keep working on the new palette ── */
+  --bg-base: transparent;
+  --bg-surface: var(--card);
+  --bg-elevated: var(--card2);
+  --bg-hover: var(--well);
+  --border: var(--hair);
+  --border-md: light-dark(rgba(0, 0, 0, .14), rgba(160, 190, 255, .2));
+  --text-primary: var(--ink);
+  --text-secondary: var(--ink2);
+  --text-disabled: var(--ink3);
+  --accent: var(--acc);
+  --accent-hover: var(--acc-hover);
+  --accent-subtle: var(--acc-soft);
+  --status-todo: var(--gray);
+  --status-doing: var(--acc-ink);
+  --status-done: var(--green);
+  --status-blocked: var(--red);
+  --urgency-low: var(--green);
+  --urgency-medium: var(--orange);
+  --urgency-high: #f97316;
+  --urgency-critical: var(--red);
+  --shadow-sm: 0 1px 3px var(--shadow);
+  --shadow-md: 0 4px 16px var(--shadow);
+  --shadow-lg: 0 8px 32px var(--shadow);
+}
+
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; --fg-rgb: 255, 255, 255; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --fg-rgb: 255, 255, 255; }
+}

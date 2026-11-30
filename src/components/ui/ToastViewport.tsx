@@ -1,16 +1,11 @@
 "use client";
 
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Info, XCircle } from 'lucide-react';
+import Icon from '@/components/ui/Icon';
 import type { ToastPayload } from '@/lib/toast';
 
 type ToastItem = ToastPayload & { id: number };
 
-const ICONS = {
-  success: CheckCircle2,
-  error: XCircle,
-  info: Info,
-} as const;
 
 export default function ToastViewport() {
   const [items, setItems] = useState<ToastItem[]>([]);
@@ -37,10 +32,9 @@ export default function ToastViewport() {
   return (
     <div className="toast-viewport" aria-live="polite" aria-atomic="true">
       {items.map((item) => {
-        const Icon = ICONS[item.type];
         return (
-          <div key={item.id} className={`toast-item toast-${item.type}`}>
-            <Icon size={16} />
+          <div key={item.id} className={`toast-item toast-${item.type}`} role={item.type === 'error' ? 'alert' : 'status'}>
+            <Icon name={item.type} size={17} />
             <span>{item.message}</span>
           </div>
         );

@@ -124,8 +124,8 @@
   border: 1px solid var(--border);
   border-radius: var(--r-xl);
   background:
-    radial-gradient(circle at top left, rgba(91,107,248,0.14), transparent 36%),
-    linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.02));
+    radial-gradient(circle at top left, rgba(0, 113, 227, 0.14), transparent 36%),
+    linear-gradient(180deg, rgba(var(--fg-rgb), 0.04), rgba(var(--fg-rgb), 0.02));
 }
 
 .time-tracker-form {
@@ -164,7 +164,7 @@
 }
 
 .time-select option {
-  background: #11131a;
+  background: var(--card2);
   color: white;
 }
 
@@ -215,7 +215,7 @@
 }
 
 .time-action-btn.start {
-  background: linear-gradient(180deg, #5B6BF8, #4361ee);
+  background: linear-gradient(180deg, var(--acc), var(--acc));
 }
 
 .time-action-btn.stop {
@@ -245,8 +245,8 @@
 }
 
 .time-quick-card.active {
-  border-color: rgba(91,107,248,0.4);
-  background: rgba(91,107,248,0.08);
+  border-color: rgba(0, 113, 227, 0.4);
+  background: rgba(0, 113, 227, 0.08);
 }
 
 .time-quick-top,
@@ -331,8 +331,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(91,107,248,0.12);
-  color: #5B6BF8;
+  background: rgba(0, 113, 227, 0.12);
+  color: var(--acc);
   flex-shrink: 0;
 }
 

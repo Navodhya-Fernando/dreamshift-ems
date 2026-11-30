@@ -1,46 +1,133 @@
 "use client";
-import { useState } from 'react';
-import { useSession, signOut } from 'next-auth/react';
-import { usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { Home, FolderOpen, CheckSquare, Calendar, BarChart2, Clock, MessageCircle, Settings, User, LogOut, ChevronRight, Zap, Shield, FileStack } from 'lucide-react';
+import { usePathname } from 'next/navigation';
+import { useSession, signOut } from 'next-auth/react';
 import { roleAllows } from '@/lib/roles';
-import './Sidebar.css';
-const groups = [
-  { label: 'My work', items: [
-    { label: 'Home', path: '/', icon: Home },
-    { label: 'My Tasks', path: '/tasks', icon: CheckSquare },
-    { label: 'Calendar', path: '/calendar', icon: Calendar },
-    { label: 'Time Tracking', path: '/time', icon: Clock },
+import { useCachedApi } from '@/lib/useCachedApi';
+import { useOnline } from '@/lib/useOnline';
+import Icon, { type IconName } from '@/components/ui/Icon';
+import Avatar, { colorFor } from '@/components/ui/Avatar';
+import ThemeToggle from '@/components/theme/ThemeToggle';
+
+type NavItem = { label: string; path: string; icon: IconName; admin?: boolean };
+const GROUPS: Array<{ label: string; items: NavItem[] }> = [
+  { label: 'Workspace', items: [
+    { label: 'Home', path: '/', icon: 'home' },
+    { label: 'My tasks', path: '/tasks', icon: 'tasks' },
+    { label: 'Inbox', path: '/notifications', icon: 'inbox' },
+    { label: 'Calendar', path: '/calendar', icon: 'calendar' },
+    { label: 'Timesheet', path: '/time', icon: 'clock' },
+    { label: 'Messages', path: '/messages', icon: 'chat' },
   ] },
-  { label: 'Team', items: [
-    { label: 'Projects', path: '/projects', icon: FolderOpen },
-    { label: 'Workspaces', path: '/workspaces', icon: FolderOpen },
-    { label: 'Messages', path: '/messages', icon: MessageCircle },
-    { label: 'Templates', path: '/task-templates', icon: FileStack },
-  ] },
-  { label: 'Insights & management', items: [
-    { label: 'Analytics', path: '/analytics', icon: BarChart2 },
-    { label: 'Administration', path: '/admin/monitoring', icon: Shield },
+  { label: 'Manage', items: [
+    { label: 'Workspaces', path: '/workspaces', icon: 'workspaces' },
+    { label: 'Projects', path: '/projects', icon: 'folder' },
+    { label: 'Analytics', path: '/analytics', icon: 'analytics' },
+    { label: 'Administration', path: '/admin/monitoring', icon: 'admin', admin: true },
+    { label: 'Settings', path: '/settings', icon: 'settings' },
   ] },
 ];
-export default function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
-  const { data: session } = useSession();
+const ROLE_LABEL: Record<string, string> = { OWNER: 'Owner', ADMIN: 'Company admin', WORKSPACE_ADMIN: 'Workspace admin', EMPLOYEE: 'Employee' };
+
+type WorkspaceLite = { id: string; name: string; projectsCount: number };
+
+async function getJson<T>(url: string): Promise<T> {
+  const response = await fetch(url, { cache: 'no-store' });
+  const payload = await response.json();
+  if (!response.ok || !payload.success) throw new Error(payload.error || 'Request failed');
+  return payload.data as T;
+}
+
+export default function Sidebar({ onNavigate, unread }: { onNavigate?: () => void; unread: number }) {
   const pathname = usePathname();
-  const [showUserMenu, setShowUserMenu] = useState(false);
-  const canAccessAdmin = Boolean(session?.user?.role && roleAllows('PLATFORM',session.user.role,'company.monitor'));
-  const initials = session?.user?.name?.split(' ').map(n => n[0]).join('').toUpperCase().slice(0,2) || 'U';
-  const isActive = (path: string) => path === '/' ? pathname === '/' : pathname === path || (pathname.startsWith(path + '/') && !(path === '/projects' && pathname.startsWith('/projects/workspace/'))) || (path === '/workspaces' && pathname.startsWith('/projects/workspace/')) || (path === '/admin/monitoring' && pathname.startsWith('/admin'));
-  const logout=async()=>{try{const reg=await navigator.serviceWorker?.getRegistration('/');const sub=await reg?.pushManager.getSubscription();if(sub){await fetch('/api/notifications/devices',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'disable',endpoint:sub.endpoint}),signal:AbortSignal.timeout(3000)});await sub.unsubscribe();}}catch{}await signOut();};
-  const close = () => { setShowUserMenu(false); onNavigate?.(); };
-  return <aside className="sidebar" id="ems-navigation">
-    <Link href="/" onClick={close} className="sidebar-logo"><div className="sidebar-logo-icon"><Zap size={16} color="white" strokeWidth={2.5}/></div><div><div className="sidebar-logo-text">DreamShift</div><div className="sidebar-logo-sub">EMS</div></div></Link>
-    <nav className="sidebar-nav" aria-label="Main navigation">
-      {groups.map(group => <div className="nav-group" key={group.label}><div className="nav-section-label">{group.label}</div>{group.items.filter(item => !item.path.startsWith('/admin') || canAccessAdmin).map(({label,path,icon: Icon}) => <Link key={path} href={path} onClick={close} aria-current={isActive(path) ? 'page' : undefined} className={`nav-link ${isActive(path) ? 'active' : ''}`}><Icon size={17} strokeWidth={1.8}/>{label}</Link>)}</div>)}
-    </nav>
-    <div className="sidebar-user">
-      {showUserMenu && <div className="user-menu"><Link href="/profile" className="user-menu-item" onClick={close}><User size={15}/> Profile & Stats</Link><Link href="/settings" className="user-menu-item" onClick={close}><Settings size={15}/> Settings</Link><Link href="/settings/install" className="user-menu-item" onClick={close}><Zap size={15}/> Install EMS</Link><div className="user-menu-divider"/><button className="user-menu-item danger" onClick={()=>void logout()}><LogOut size={15}/> Sign out</button></div>}
-      <button className="user-card w-full" aria-expanded={showUserMenu} onClick={() => setShowUserMenu(v => !v)}><div className="user-avatar">{initials}</div><div className="user-info"><div className="user-name">{session?.user?.name || 'User'}</div><div className="user-email">{session?.user?.email || ''}</div></div><ChevronRight size={14}/></button>
-    </div>
-  </aside>;
+  const { data: session } = useSession();
+  const online = useOnline();
+  const canAdmin = Boolean(session?.user?.role && roleAllows('PLATFORM', session.user.role, 'company.monitor'));
+  const { data: workspaces } = useCachedApi<WorkspaceLite[]>({ cacheKey: 'nav:workspaces', initialData: [], fetcher: () => getJson('/api/sidebar?lite=1'), ttlMs: 120_000 });
+
+  const isActive = (path: string) => path === '/' ? pathname === '/'
+    : path === '/admin/monitoring' ? pathname.startsWith('/admin')
+    : path === '/workspaces' ? pathname.startsWith('/workspaces') || pathname.startsWith('/projects/workspace/')
+    : path === '/projects' ? pathname.startsWith('/projects') && !pathname.startsWith('/projects/workspace/')
+    : pathname === path || pathname.startsWith(path + '/');
+
+  const logout = async () => {
+    try {
+      const reg = await navigator.serviceWorker?.getRegistration('/');
+      const sub = await reg?.pushManager.getSubscription();
+      if (sub) {
+        await fetch('/api/notifications/devices', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'disable', endpoint: sub.endpoint }), signal: AbortSignal.timeout(3000) });
+        await sub.unsubscribe();
+      }
+    } catch { /* best effort */ }
+    await signOut();
+  };
+
+  return (
+    <aside className="ds-sb" id="ems-navigation" aria-label="Sidebar">
+      <Link href="/" className="ds-org" onClick={onNavigate}>
+        <Logo />
+        <span><b>DreamShift</b><small>Team workspace</small></span>
+      </Link>
+      <button type="button" className="ds-srch" onClick={() => window.dispatchEvent(new Event('dreamshift:open-search'))}>
+        <Icon name="search" size={15} /><span>Search or jump to</span><kbd>⌘K</kbd>
+      </button>
+
+      {GROUPS.map(group => (
+        <div key={group.label}>
+          <div className="ds-navh">{group.label}</div>
+          <nav className="ds-nav" aria-label={group.label}>
+            {group.items.filter(item => !item.admin || canAdmin).map(item => (
+              <Link key={item.path} href={item.path} onClick={onNavigate} aria-current={isActive(item.path) ? 'page' : undefined}>
+                <Icon name={item.icon} size={19} />
+                <span className="nm">{item.label}</span>
+                {item.path === '/notifications' && unread > 0 && <span className="bd">{unread > 99 ? '99+' : unread}</span>}
+              </Link>
+            ))}
+          </nav>
+        </div>
+      ))}
+
+      {workspaces.length > 0 && <>
+        <div className="ds-navh">Workspaces</div>
+        <nav className="ds-nav" aria-label="Your workspaces">
+          {workspaces.map(ws => {
+            const href = `/projects/workspace/${ws.id}`;
+            return (
+              <Link key={ws.id} href={href} onClick={onNavigate} aria-current={pathname === href ? 'page' : undefined}>
+                <span className="dot" style={{ background: colorFor(ws.name) }} />
+                <span className="nm">{ws.name}</span>
+                <span className="ct">{ws.projectsCount}</span>
+              </Link>
+            );
+          })}
+        </nav>
+      </>}
+
+      <div className="ds-sbf">
+        <div className={`ds-net ${online ? '' : 'off'}`} role="status"><i />{online ? 'Online · synced' : 'Offline · showing saved data'}</div>
+        <div className="ds-me">
+          <Link href="/profile" onClick={onNavigate}><Avatar name={session?.user?.name} seed={session?.user?.email} size="md" /></Link>
+          <Link href="/profile" className="nm" onClick={onNavigate}><b>{session?.user?.name || 'Signed in'}</b><small>{ROLE_LABEL[session?.user?.role || ''] || 'Member'}</small></Link>
+          <button type="button" className="ds-ib" onClick={() => void logout()} aria-label="Sign out" title="Sign out"><Icon name="logout" /></button>
+        </div>
+        <div style={{ paddingLeft: 8 }}><ThemeToggle /></div>
+      </div>
+    </aside>
+  );
+}
+
+export function Logo({ size = 32 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 40 40" role="img" aria-label="DreamShift" style={{ flex: 'none' }}>
+      <defs>
+        <linearGradient id="ds-logo-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#4aa3ff" /><stop offset="1" stopColor="#0050c8" /></linearGradient>
+        <linearGradient id="ds-logo-h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".45" /><stop offset=".5" stopColor="#fff" stopOpacity="0" /></linearGradient>
+      </defs>
+      <rect width="40" height="40" rx="10" fill="url(#ds-logo-g)" />
+      <rect width="40" height="40" rx="10" fill="url(#ds-logo-h)" />
+      <path d="M12.5 11h8a9 9 0 0 1 0 18h-8z" fill="none" stroke="#fff" strokeWidth="3.2" strokeLinejoin="round" />
+      <circle cx="28.5" cy="11.5" r="2.6" fill="#fff" />
+    </svg>
+  );
 }

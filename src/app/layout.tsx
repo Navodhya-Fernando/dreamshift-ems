@@ -1,27 +1,40 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import "@/styles/tokens.css";
 import "./globals.css";
 import AppShell from "@/components/layout/AppShell";
 import AuthProvider from "@/components/AuthProvider";
 import RegisterServiceWorker from "@/components/layout/RegisterServiceWorker";
-
+import { themeBootScript } from "@/components/theme/theme";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
 
 export const metadata: Metadata = {
   title: "DreamShift EMS",
-  description: "Professional Project & Employee Management",
+  description: "Projects, time and team in one place",
   manifest: "/manifest.webmanifest",
-  icons: { apple: [{url:"/app-icons/180",sizes:"180x180",type:"image/png"}], icon:[{url:"/app-icons/192",sizes:"192x192",type:"image/png"}] },
-  appleWebApp: { capable:true, title:"DreamShift EMS", statusBarStyle:"default" },
+  icons: { apple: [{ url: "/app-icons/180", sizes: "180x180", type: "image/png" }], icon: [{ url: "/app-icons/192", sizes: "192x192", type: "image/png" }] },
+  appleWebApp: { capable: true, title: "DreamShift EMS", statusBarStyle: "default" },
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#e9eef8" },
+    { media: "(prefers-color-scheme: dark)", color: "#060c1c" },
+  ],
+};
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const session = await getServerSession(authOptions);
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+      </head>
       <body suppressHydrationWarning>
+        <div className="ds-wall" aria-hidden="true"><i /><i /><i /><i /></div>
         <RegisterServiceWorker />
-        <AuthProvider>
-          <AppShell>
-            {children}
-          </AppShell>
+        <AuthProvider session={session}>
+          <AppShell>{children}</AppShell>
         </AuthProvider>
       </body>
     </html>

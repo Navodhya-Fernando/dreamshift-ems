@@ -20,6 +20,9 @@ async function dbConnect() {
   if (!cached.promise) {
     const opts = {
       bufferCommands: false,
+      // Serverless functions share a small pool; fail fast instead of hanging a request for 30s.
+      maxPoolSize: 10,
+      serverSelectionTimeoutMS: 8000,
       dbName: process.env.DB_NAME || 'dreamshift', // ← FIX: was defaulting to 'test'
     };
 

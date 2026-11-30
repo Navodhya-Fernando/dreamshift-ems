@@ -41,7 +41,12 @@ async function handleGET(req:Request) {
       const group = grouped.get(key);
       if (group) group.push(p); else grouped.set(key, [p]);
     }
-    const includeAll = new URL(req.url).searchParams.get('all') === '1';
+    const params = new URL(req.url).searchParams;
+    if (params.get('lite') === '1') {
+      // Navigation only needs names and counts: skip the per-project task aggregation.
+      return NextResponse.json({ success: true, data: workspaces.map(ws => ({ id: ws._id, name: ws.name, projectsCount: (grouped.get(String(ws._id)) || []).length })) }, { status: 200, headers: { 'Cache-Control': 'private, max-age=30' } });
+    }
+    const includeAll = params.get('all') === '1';
     const visible = (group:typeof allProjects) => includeAll ? group : group.slice(0,5);
     const ids = Array.from(grouped.values()).flatMap(visible).flatMap(p => [p._id, String(p._id)]);
     const totals = ids.length ? await Task.collection.aggregate<{ _id: string; total: number; done: number }>([

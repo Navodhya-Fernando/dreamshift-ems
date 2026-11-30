@@ -1,0 +1,66 @@
+/** Plain, serialisable shapes passed from server pages to client components. Dates are ISO strings. */
+
+export type Person = { id: string; name: string; email: string; image?: string; title?: string };
+
+export type StatusOption = { key: string; label: string };
+
+export type TaskItem = {
+  id: string;
+  title: string;
+  status: string;
+  priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+  assigneeIds: string[];
+  dueDate?: string;
+  startDate?: string;
+  endDate?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  timeSpent: number;
+  subtaskTotal: number;
+  subtaskDone: number;
+  projectId: string;
+};
+
+export type ProjectHealth = 'ON_TRACK' | 'AT_RISK' | 'OFF_TRACK' | 'COMPLETE';
+
+export type ProjectStats = { total: number; done: number; open: number; overdue: number; blocked: number; timeSpent: number; progress: number };
+
+export type ProjectSummary = {
+  id: string;
+  name: string;
+  description?: string;
+  deadline?: string;
+  status: 'ACTIVE' | 'CLOSED';
+  ownerId?: string;
+  stats: ProjectStats;
+  health: ProjectHealth;
+};
+
+export type WorkspaceSummary = {
+  id: string;
+  name: string;
+  ownerId?: string;
+  memberIds: string[];
+  projectCount: number;
+  stats: ProjectStats;
+  healthScore: number;
+};
+
+export type WorkspaceMemberItem = { userId: string; role: string; openTasks: number; overdueTasks: number };
+
+export type WorkspaceDetail = {
+  workspace: WorkspaceSummary;
+  projects: ProjectSummary[];
+  members: WorkspaceMemberItem[];
+  upcoming: TaskItem[];
+  recent: TaskItem[];
+  people: Person[];
+  canManage: boolean;
+};
+
+export type ProjectDetail = {
+  project: ProjectSummary & { startDate?: string; endDate?: string; taskStatuses: StatusOption[]; taskTemplate?: string };
+  workspace: { id: string; name: string };
+  tasks: TaskItem[];
+  people: Person[];
+};

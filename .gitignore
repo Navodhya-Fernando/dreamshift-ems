@@ -50,3 +50,7 @@ __pycache__/
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local tool downloads
+*.whl
+backups/

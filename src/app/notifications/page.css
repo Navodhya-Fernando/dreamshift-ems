@@ -10,8 +10,8 @@
   gap: 16px;
   padding: 18px;
   background:
-    radial-gradient(circle at top right, rgba(91, 107, 248, 0.16), transparent 35%),
-    linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    radial-gradient(circle at top right, rgba(0, 113, 227, 0.16), transparent 35%),
+    linear-gradient(180deg, rgba(var(--fg-rgb), 0.02), rgba(var(--fg-rgb), 0.01));
 }
 
 .notifications-hero-actions {
@@ -36,8 +36,8 @@
   width: fit-content;
   padding: 4px 10px;
   border-radius: 999px;
-  border: 1px solid rgba(91, 107, 248, 0.25);
-  background: rgba(91, 107, 248, 0.1);
+  border: 1px solid rgba(0, 113, 227, 0.25);
+  background: rgba(0, 113, 227, 0.1);
   color: var(--accent);
   font-size: 11px;
   font-weight: 700;
@@ -75,7 +75,7 @@
   padding: 0;
   overflow: hidden;
   background:
-    linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    linear-gradient(180deg, rgba(var(--fg-rgb), 0.02), rgba(var(--fg-rgb), 0.01));
 }
 
 .notifications-empty {
@@ -102,8 +102,8 @@
   align-items: center;
   justify-content: center;
   color: var(--accent);
-  background: rgba(91, 107, 248, 0.12);
-  border: 1px solid rgba(91, 107, 248, 0.18);
+  background: rgba(0, 113, 227, 0.12);
+  border: 1px solid rgba(0, 113, 227, 0.18);
 }
 
 .notifications-empty-title {
@@ -144,11 +144,11 @@
 }
 
 .notif-row.is-unread {
-  background: rgba(91, 107, 248, 0.08);
+  background: rgba(0, 113, 227, 0.08);
 }
 
 .notif-row.is-unread:hover {
-  background: rgba(91, 107, 248, 0.12);
+  background: rgba(0, 113, 227, 0.12);
 }
 
 .notif-accent {

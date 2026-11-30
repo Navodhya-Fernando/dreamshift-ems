@@ -27,7 +27,7 @@
 .profile-id-card {
   padding: 22px 18px;
   text-align: center;
-  background: linear-gradient(180deg, rgba(15, 23, 42, 0.7), rgba(15, 23, 42, 0.5));
+  background: var(--card);
 }
 
 .profile-avatar-wrap {
@@ -65,7 +65,7 @@
   height: 12px;
   border-radius: 50%;
   background: #22c55e;
-  border: 2px solid var(--surface, #0f172a);
+  border: 2px solid var(--surface, var(--card2));
 }
 
 .profile-name {
@@ -111,7 +111,7 @@
 
 .contract-card {
   padding: 16px;
-  background: rgba(15, 23, 42, 0.45);
+  background: var(--well);
 }
 
 .contract-header {
@@ -148,7 +148,7 @@
 }
 
 .kpi-card {
-  background: rgba(15, 23, 42, 0.55);
+  background: var(--well);
   border: 1px solid rgba(148, 163, 184, 0.18);
   border-radius: 12px;
   padding: 10px 12px;
@@ -215,7 +215,7 @@
 }
 
 .profile-insight-card {
-  background: rgba(15, 23, 42, 0.55);
+  background: var(--well);
   border: 1px solid rgba(148, 163, 184, 0.18);
   border-radius: 12px;
   padding: 10px 12px;
@@ -254,7 +254,7 @@
   top: 8px;
   bottom: 8px;
   width: 2px;
-  background: rgba(91, 107, 248, 0.35);
+  background: rgba(0, 113, 227, 0.35);
 }
 
 .profile-history-item {
@@ -275,8 +275,8 @@
   height: 10px;
   border-radius: 50%;
   margin-top: 6px;
-  background: #5b6bf8;
-  border: 2px solid #0f172a;
+  background: var(--acc);
+  border: 2px solid var(--card2);
   z-index: 1;
 }
 

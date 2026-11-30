@@ -8,6 +8,7 @@ import User from '@/models/User';
 import WorkspaceMember from '@/models/WorkspaceMember';
 import Task from '@/models/Task';
 import Comment from '@/models/Comment';
+import { getAccessibleWorkspaceIds } from '@/lib/tenancy';
 
 function buildAssigneeFilter(user: { _id: string; email?: string | null; name?: string | null }) {
   const matchers: Array<Record<string, unknown>> = [
@@ -115,13 +116,15 @@ export async function GET() {
           },
         ];
 
-    const [memberships, assignedTasks, recentComments] = await Promise.all([
+    // Stats cover every assigned task (they were computed from only the 30 most recent); heavy fields are left out.
+    const [memberships, assignedTasks, recentComments, accessibleWorkspaceIds] = await Promise.all([
       WorkspaceMember.find({ userId }).populate('workspaceId', 'name').lean(),
-      Task.collection.find(buildAssigneeFilter({ _id: userId, email: user.email ?? undefined, name: user.name ?? undefined })).sort({ updatedAt: -1, created_at: -1 }).limit(30).toArray(),
+      Task.collection.find(buildAssigneeFilter({ _id: userId, email: user.email ?? undefined, name: user.name ?? undefined }), { projection: { description: 0, subtasks: 0, attachments: 0 } }).sort({ updatedAt: -1, created_at: -1 }).toArray(),
       Comment.find({ userId }).populate('taskId', 'title').sort({ createdAt: -1 }).limit(6).lean(),
+      getAccessibleWorkspaceIds(String(userId)),
     ]);
 
-    const done = assignedTasks.filter((task) => task.status === 'DONE').length;
+    const done = assignedTasks.filter((task) => normalizeStatus(task.status) === 'DONE').length;
     const totalSeconds = assignedTasks.reduce((sum, task) => sum + (task.timeSpent || 0), 0);
     const overdue = assignedTasks.filter((task) => {
       const due = getDateValue(task as Record<string, unknown>, ['dueDate', 'due_date']);
@@ -165,7 +168,7 @@ export async function GET() {
         id: `task-${task._id}`,
         msg: `Task \"${task.title}\" moved to ${String(task.status || 'TODO').replace('_', ' ').toLowerCase()}`,
         time: new Date(task.updatedAt || task.created_at || Date.now()).toISOString(),
-        color: task.status === 'DONE' ? '#10B981' : task.status === 'BLOCKED' ? '#EF4444' : '#5B6BF8',
+        color: normalizeStatus(task.status) === 'DONE' ? '#10B981' : normalizeStatus(task.status) === 'BLOCKED' ? '#EF4444' : '#5B6BF8',
       })),
       ...recentComments.map((comment) => ({
         id: `comment-${comment._id}`,
@@ -188,7 +191,7 @@ export async function GET() {
             doneTasks: done,
             completionRate: assignedTasks.length ? Math.round((done / assignedTasks.length) * 100) : 0,
             trackedHours: Number((totalSeconds / 3600).toFixed(1)),
-            workspaces: memberships.length,
+            workspaces: accessibleWorkspaceIds.length,
           },
           analytics: {
             trend7,

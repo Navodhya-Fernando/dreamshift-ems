@@ -295,6 +295,25 @@ export default function TasksPage() {
     setShowModal(true);
   };
 
+  // "New task" from the top bar or ⌘K lands here as /tasks?new=1, or as an event when already on this page.
+  const [createRequested, setCreateRequested] = useState(false);
+  React.useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('new') === '1') {
+      setCreateRequested(true);
+      window.history.replaceState(null, '', '/tasks');
+    }
+    const request = () => setCreateRequested(true);
+    window.addEventListener('dreamshift:new-task', request);
+    return () => window.removeEventListener('dreamshift:new-task', request);
+  }, []);
+  React.useEffect(() => {
+    if (!createRequested || loading) return;
+    setCreateRequested(false);
+    openCreateModal();
+  // openCreateModal reads the latest projects; it only needs to run once data has loaded.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [createRequested, loading]);
+
   const openEditModal = (task: AssignedTask) => {
     setEditingTaskId(task._id);
     setShowAssigneeMenu(false);

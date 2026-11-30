@@ -68,8 +68,10 @@ async function handleGET() {
     const completion = assignedTasks.length ? Math.round((done / assignedTasks.length) * 100) : 0;
     const hours = `${(totalSeconds / 3600).toFixed(1)}h`;
 
+    // Upcoming means due today or later; overdue work is counted separately.
+    const startOfToday = new Date(); startOfToday.setHours(0, 0, 0, 0);
     const upcoming = openTasks
-      .filter((task) => (task.dueDate || task.due_date))
+      .filter((task) => { const due = task.dueDate || task.due_date; return Boolean(due) && new Date(due as Date).getTime() >= startOfToday.getTime(); })
       .sort((a, b) => new Date((a.dueDate || a.due_date) as Date).getTime() - new Date((b.dueDate || b.due_date) as Date).getTime())
       .slice(0, 4)
       .map((task) => ({

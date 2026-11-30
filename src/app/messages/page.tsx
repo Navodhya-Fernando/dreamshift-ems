@@ -904,7 +904,7 @@ export default function MessagesPage() {
   const filteredCommandCount = commandContext?.results.length || 0;
 
   const selectedCount = groupMemberIds.length;
-  const syncLabel = threadLastUpdated ? `Last synced ${formatClock(threadLastUpdated)}` : 'Waiting for first sync';
+  const syncLabel = !activeThreadKey ? 'No conversation open' : threadLastUpdated ? `Last synced ${formatClock(threadLastUpdated)}` : 'Connecting…';
 
   return (
     <div className="messages-shell">
@@ -1137,7 +1137,7 @@ export default function MessagesPage() {
           </div>
         </section>
 
-        <footer className="composer-shell">
+        {activeThreadKey ? <footer className="composer-shell">
           {replyTarget ? (
             <div className="composer-context">
               <div>
@@ -1221,7 +1221,7 @@ export default function MessagesPage() {
             <span>No file uploads.</span>
             <span>Enter sends, Shift+Enter adds a new line.</span>
           </div>
-        </footer>
+        </footer> : null}
       </main>
 
       {groupModalOpen ? (
