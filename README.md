@@ -4,7 +4,7 @@
 ![Database](https://img.shields.io/badge/Database-MongoDB-16A34A?style=flat-square)
 ![Language](https://img.shields.io/badge/Language-TypeScript-2563EB?style=flat-square)
 ![Auth](https://img.shields.io/badge/Auth-NextAuth-7C3AED?style=flat-square)
-![UI](https://img.shields.io/badge/UI-Premium%20Custom%20CSS-F59E0B?style=flat-square)
+![UI](https://img.shields.io/badge/UI-Glass%20design%20system-0071E3?style=flat-square)
 ![License](https://img.shields.io/badge/License-Private-black?style=flat-square)
 
 DreamShift EMS is a private, production-grade team operations system built to manage work from planning to execution.
@@ -46,7 +46,7 @@ Built and engineered by Navodhya Fernando.
 ## Tech Stack
 
 - Frontend: Next.js 16 App Router, React 19, TypeScript
-- UI System: custom premium CSS architecture and reusable components
+- UI System: glass design tokens (light/dark), Hugeicons, reusable components — see docs/REDESIGN_3_0.md
 - Backend: Next.js route handlers and server-side business logic
 - Authentication: NextAuth credentials flow with JWT sessions
 - Data Layer: MongoDB with Mongoose models

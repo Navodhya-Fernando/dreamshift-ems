@@ -2,14 +2,17 @@
 
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
-import FullCalendar from '@fullcalendar/react';
-import dayGridPlugin from '@fullcalendar/daygrid';
-import interactionPlugin from '@fullcalendar/interaction';
+import dynamic from 'next/dynamic';
 import { AlertTriangle, CalendarDays, CheckCircle2, Copy, ExternalLink, RefreshCw } from 'lucide-react';
 import DataStatusBanner from '@/components/ui/DataStatusBanner';
 import { useCachedApi } from '@/lib/useCachedApi';
 import { toastError, toastSuccess } from '@/lib/toast';
 import './calendar.css';
+
+const MonthCalendar = dynamic(() => import('./MonthCalendar'), {
+  ssr: false,
+  loading: () => <div className="ds-sk" style={{ height: 520, borderRadius: 16 }} aria-label="Loading calendar" />,
+});
 
 type CalendarEventItem = {
   id: string;
@@ -148,18 +151,9 @@ export default function CalendarPage() {
           {loading ? (
             <div className="text-sm text-muted" style={{ padding: 30 }}>Loading calendar data...</div>
           ) : (
-            <FullCalendar
-              plugins={[dayGridPlugin, interactionPlugin]}
-              initialView="dayGridMonth"
+            <MonthCalendar
               events={calendarEvents}
-              eventClick={(info) => setSelectedEvent(info.event.extendedProps as CalendarEventItem)}
-              headerToolbar={{
-                left: 'prev,next today',
-                center: 'title',
-                right: 'dayGridMonth,dayGridWeek',
-              }}
-              height="auto"
-              aspectRatio={1.45}
+              onEventClick={(info) => setSelectedEvent(info.event.extendedProps as CalendarEventItem)}
             />
           )}
         </div>

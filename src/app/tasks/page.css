@@ -121,7 +121,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #adb5bd;
+  color: var(--ink2);
 }
 
 .icon-btn-sm:hover {
@@ -174,7 +174,7 @@
 
 .task-desc {
   font-size: 0.8rem;
-  color: #adb5bd;
+  color: var(--ink2);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   line-clamp: 2;
@@ -193,7 +193,7 @@
   align-items: center;
   gap: 0.25rem;
   font-size: 0.75rem;
-  color: #adb5bd;
+  color: var(--ink2);
 }
 
 .task-footer {
@@ -267,13 +267,13 @@
   border: 1px solid var(--border);
   border-radius: var(--r-md);
   padding: 12px;
-  background: linear-gradient(180deg, rgba(91, 107, 248, 0.08), rgba(255, 255, 255, 0.01));
+  background: linear-gradient(180deg, rgba(0, 113, 227, 0.08), rgba(var(--fg-rgb), 0.01));
   transition: border-color var(--t), transform var(--t), background var(--t);
 }
 
 .my-projects-card:hover {
-  border-color: rgba(91, 107, 248, 0.45);
-  background: linear-gradient(180deg, rgba(91, 107, 248, 0.16), rgba(255, 255, 255, 0.04));
+  border-color: rgba(0, 113, 227, 0.45);
+  background: linear-gradient(180deg, rgba(0, 113, 227, 0.16), rgba(var(--fg-rgb), 0.04));
   transform: translateY(-2px);
 }
 
@@ -296,7 +296,7 @@
   border-radius: 999px;
   border: 1px solid var(--border);
   color: var(--text-secondary);
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(var(--fg-rgb), 0.03);
 }
 
 .my-projects-chip.is-overdue {
@@ -340,7 +340,7 @@
   border: 1px dashed var(--border-md);
   border-radius: var(--r-md);
   color: var(--text-secondary);
-  background: rgba(255, 255, 255, 0.02);
+  background: rgba(var(--fg-rgb), 0.02);
   font-size: 12px;
 }
 
@@ -357,7 +357,7 @@
   padding: 6px 8px;
   border-radius: 999px;
   border: 1px solid var(--border-md);
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(var(--fg-rgb), 0.04);
 }
 
 .assignee-chip-avatar,
@@ -393,7 +393,7 @@
   height: 18px;
   border-radius: 999px;
   color: var(--text-secondary);
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(var(--fg-rgb), 0.05);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -401,14 +401,14 @@
 }
 
 .assignee-chip-remove:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(var(--fg-rgb), 0.1);
   color: var(--text-primary);
 }
 
 .assignee-dropdown {
   border: 1px solid var(--border-md);
   border-radius: var(--r-lg);
-  background: linear-gradient(180deg, rgba(24, 24, 31, 0.98), rgba(17, 17, 23, 0.98));
+  background: var(--pop); backdrop-filter: var(--blur);
   box-shadow: var(--shadow-lg);
   overflow: hidden;
 }
@@ -447,20 +447,20 @@
   padding: 10px;
   border-radius: var(--r-md);
   border: 1px solid transparent;
-  background: rgba(255, 255, 255, 0.02);
+  background: rgba(var(--fg-rgb), 0.02);
   color: var(--text-primary);
   text-align: left;
   transition: background var(--t), border-color var(--t), transform var(--t);
 }
 
 .assignee-option:hover {
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(var(--fg-rgb), 0.05);
   border-color: var(--border-md);
 }
 
 .assignee-option.is-selected {
-  background: rgba(91, 107, 248, 0.12);
-  border-color: rgba(91, 107, 248, 0.4);
+  background: rgba(0, 113, 227, 0.12);
+  border-color: rgba(0, 113, 227, 0.4);
 }
 
 .assignee-option-meta {
@@ -496,7 +496,7 @@
 
 .assignee-option-check.is-visible {
   color: #fff;
-  border-color: rgba(91, 107, 248, 0.65);
+  border-color: rgba(0, 113, 227, 0.65);
   background: var(--accent);
 }
 

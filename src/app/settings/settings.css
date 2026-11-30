@@ -9,7 +9,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  background: linear-gradient(180deg, rgba(15, 23, 42, 0.72), rgba(15, 23, 42, 0.5));
+  background: var(--card);
 }
 
 .settings-header h1 {
@@ -33,7 +33,7 @@
 
 .settings-card {
   padding: 18px;
-  background: rgba(15, 23, 42, 0.55);
+  background: var(--card2);
 }
 
 .settings-card-title {
