@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ObjectId } from 'mongodb';
+import { BSON, ObjectId } from 'mongodb';
 import { taskRules, projectRules } from '../scripts/v3-normalize-data.mjs';
 
 const u1 = new ObjectId(), u2 = new ObjectId(), p1 = new ObjectId(), w1 = new ObjectId();
@@ -33,4 +33,40 @@ test('project workspace and deadline are normalised', () => {
   const set = patch({ workspace_id: String(w1), end_date: '2026-12-18' }, projectRules);
   assert.ok(set.workspaceId.equals(w1));
   assert.equal(set.deadline.toISOString().slice(0, 10), '2026-12-18');
+});
+
+const clone = v => BSON.EJSON.parse(BSON.EJSON.stringify(v, { relaxed: false }), { relaxed: false });
+
+// A tiny in-memory stand-in for the MongoDB collections the script touches.
+function fakeDb(data) {
+  const match = (doc, id) => String(doc._id) === String(id);
+  const apply = (doc, u) => { Object.assign(doc, u.$set || {}); for (const k of Object.keys(u.$unset || {})) delete doc[k]; };
+  return {
+    collection: name => ({
+      find: () => ({ async *[Symbol.asyncIterator]() { for (const d of data[name]) yield clone(d); } }),
+      bulkWrite: async ops => { for (const o of ops) apply(data[name].find(d => match(d, o.updateOne.filter._id)), o.updateOne.update); return { modifiedCount: ops.length }; },
+      updateOne: async (f, u) => { apply(data[name].find(d => match(d, f._id)), u); return { modifiedCount: 1 }; },
+    }),
+  };
+}
+
+test('apply then restore returns every document to its original state', async () => {
+  const { plan, applyChanges, restore } = await import('../scripts/v3-normalize-data.mjs');
+  const fs = await import('node:fs');
+  const original = [
+    { _id: new ObjectId(), projectId: String(p1), assignee: 'afrah@dreamshift.net', status: 'todo' },
+    { _id: new ObjectId(), projectId: p1, assigneeIds: [u2], status: 'DONE' },
+  ];
+  const data = { tasks: clone(original) };
+  const db = fakeDb(data);
+  const { changes } = await plan(db, 'tasks', rules);
+  assert.equal(changes.length, 1);
+  await applyChanges(db, changes);
+  assert.ok(data.tasks[0].projectId instanceof ObjectId);
+  assert.deepEqual(data.tasks[0].assigneeIds.map(String), [String(u1)]);
+  const file = `/tmp/v3-normalize-test-${process.pid}.json`;
+  fs.writeFileSync(file, BSON.EJSON.stringify(changes.map(({ collection, _id, before, absent }) => ({ collection, _id, before, absent })), undefined, 0, { relaxed: false }));
+  await restore(db, file);
+  fs.unlinkSync(file);
+  assert.equal(BSON.EJSON.stringify(data.tasks, { relaxed: false }), BSON.EJSON.stringify(original, { relaxed: false }));
 });

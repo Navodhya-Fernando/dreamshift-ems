@@ -41,7 +41,8 @@ Old Streamlit records store ids as strings, use snake_case fields and identify a
 
 ```bash
 npm run db:normalize            # dry run (uses .env): prints what would change, writes nothing
-npm run db:normalize -- --apply # after taking an Atlas snapshot
+npm run db:normalize -- --apply # saves backups/v3-normalize-<time>.json first, then writes
+npm run db:normalize -- --restore backups/<file>.json   # undo an applied run exactly
 ```
 
 It reads `MONGODB_URI` and `DB_NAME` from `.env` in the project folder. It is additive: it never deletes documents or legacy fields, ambiguous names are never guessed, and each applied run is recorded in `migration_runs`. Tests: `tests/v3-normalize.test.mjs`.

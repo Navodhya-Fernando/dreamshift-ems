@@ -8,16 +8,17 @@
  * values into the canonical fields the Next.js models use, so queries can later be simplified.
  *
  *   node scripts/v3-normalize-data.mjs            # dry run (default): report only, changes nothing
- *   node scripts/v3-normalize-data.mjs --apply    # write the changes
+ *   node scripts/v3-normalize-data.mjs --apply    # save a backup file, then write the changes
+ *   node scripts/v3-normalize-data.mjs --restore backups/<file>.json   # undo an applied run
  *
  * Safety: additive only. It sets missing canonical fields and converts string ids to ObjectIds;
  * it never deletes documents or removes the legacy fields, so the current app keeps working.
- * Take a backup (or Atlas snapshot) before --apply all the same.
+ * --apply first writes the original value of every changed field to backups/, so --restore can undo it.
  * Reads MONGODB_URI and DB_NAME from .env in the project folder (or .env.local, or the shell).
  */
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { MongoClient, ObjectId } from 'mongodb';
+import { BSON, MongoClient, ObjectId } from 'mongodb';
 
 const APPLY = process.argv.includes('--apply');
 const BATCH = 500;
@@ -83,15 +84,11 @@ export const projectRules = [
   ['projects.createdAt from created_at', p => (p.createdAt || !p.created_at ? null : toDate(p.created_at) && { createdAt: toDate(p.created_at) })],
 ];
 
-async function run(db, collection, rules) {
+/** Works out every change for one collection without writing anything. */
+export async function plan(db, collection, rules) {
   const stats = Object.fromEntries(rules.map(([name]) => [name, { count: 0, samples: [] }]));
-  let ops = [];
+  const changes = [];
   let scanned = 0;
-  let written = 0;
-  const flush = async () => {
-    if (APPLY && ops.length) { const r = await db.collection(collection).bulkWrite(ops, { ordered: false }); written += r.modifiedCount; }
-    ops = [];
-  };
   for await (const doc of db.collection(collection).find({})) {
     scanned++;
     const set = {};
@@ -102,11 +99,39 @@ async function run(db, collection, rules) {
       stats[name].count++;
       if (stats[name].samples.length < 3) stats[name].samples.push(String(doc._id));
     }
-    if (Object.keys(set).length) ops.push({ updateOne: { filter: { _id: doc._id }, update: { $set: set } } });
-    if (ops.length >= BATCH) await flush();
+    if (!Object.keys(set).length) continue;
+    // Remember each field's value before the change (absent fields are recorded as absent) so --restore can undo it exactly.
+    const before = {}, absent = [];
+    for (const key of Object.keys(set)) { if (key in doc) before[key] = doc[key]; else absent.push(key); }
+    changes.push({ collection, _id: doc._id, set, before, absent });
   }
-  await flush();
-  return { scanned, written, stats };
+  return { scanned, stats, changes };
+}
+
+export async function applyChanges(db, changes) {
+  let written = 0;
+  for (let i = 0; i < changes.length; i += BATCH) {
+    const byCollection = new Map();
+    for (const c of changes.slice(i, i + BATCH)) {
+      const list = byCollection.get(c.collection) || [];
+      list.push({ updateOne: { filter: { _id: c._id }, update: { $set: c.set } } });
+      byCollection.set(c.collection, list);
+    }
+    for (const [collection, ops] of byCollection) written += (await db.collection(collection).bulkWrite(ops, { ordered: false })).modifiedCount;
+  }
+  return written;
+}
+
+export async function restore(db, file) {
+  const entries = BSON.EJSON.parse(fs.readFileSync(file, 'utf8'));
+  let restored = 0;
+  for (const e of entries) {
+    const update = {};
+    if (Object.keys(e.before).length) update.$set = e.before;
+    if (e.absent.length) update.$unset = Object.fromEntries(e.absent.map(k => [k, '']));
+    restored += (await db.collection(e.collection).updateOne({ _id: e._id }, update)).modifiedCount;
+  }
+  console.log(`Restored ${restored} of ${entries.length} documents from ${file}.`);
 }
 
 async function main() {
@@ -125,16 +150,37 @@ async function main() {
   for (const u of users) { const k = String(u.name || '').toLowerCase(); if (k) usersByName.set(k, usersByName.has(k) ? null : u._id); }
   for (const [k, v] of usersByName) if (!v) usersByName.delete(k); // ambiguous names are never guessed
 
+  const restoreFile = process.argv[process.argv.indexOf('--restore') + 1];
+  if (process.argv.includes('--restore')) {
+    if (!restoreFile || !fs.existsSync(restoreFile)) { console.error('Usage: npm run db:normalize -- --restore backups/<file>.json'); process.exit(1); }
+    await restore(db, restoreFile);
+    await client.close();
+    return;
+  }
+
   const report = {
-    tasks: await run(db, 'tasks', taskRules(usersByEmail, usersByName)),
-    projects: await run(db, 'projects', projectRules),
+    tasks: await plan(db, 'tasks', taskRules(usersByEmail, usersByName)),
+    projects: await plan(db, 'projects', projectRules),
   };
   for (const [collection, r] of Object.entries(report)) {
-    console.log(`${collection}: ${r.scanned} scanned${APPLY ? `, ${r.written} updated` : ''}`);
+    console.log(`${collection}: ${r.scanned} scanned`);
     for (const [name, s] of Object.entries(r.stats)) console.log(`  ${String(s.count).padStart(6)}  ${name}${s.samples.length ? `  (e.g. ${s.samples.join(', ')})` : ''}`);
   }
-  if (!APPLY) console.log('\nNothing was changed. Re-run with --apply after taking a backup.');
-  else await db.collection('migration_runs').insertOne({ name: 'v3-normalize-data', at: new Date(), report });
+  const changes = [...report.tasks.changes, ...report.projects.changes];
+  if (!APPLY) {
+    console.log(`\n${changes.length} documents would change. Nothing was written. Run with --apply to make the changes (a backup file is saved first).`);
+  } else if (!changes.length) {
+    console.log('\nNothing to change.');
+  } else {
+    fs.mkdirSync('backups', { recursive: true });
+    const file = `backups/v3-normalize-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
+    fs.writeFileSync(file, BSON.EJSON.stringify(changes.map(({ collection, _id, before, absent }) => ({ collection, _id, before, absent })), undefined, 1, { relaxed: false }));
+    console.log(`\nBackup of the original values saved to ${file}`);
+    const written = await applyChanges(db, changes);
+    console.log(`Updated ${written} documents. To undo: npm run db:normalize -- --restore ${file}`);
+    await db.collection('migration_runs').insertOne({ name: 'v3-normalize-data', at: new Date(), backupFile: file, updated: written,
+      counts: Object.fromEntries(Object.entries(report).map(([k, r]) => [k, Object.fromEntries(Object.entries(r.stats).map(([n, s]) => [n, s.count]))])) });
+  }
   await client.close();
 }
 
