@@ -159,3 +159,50 @@ export async function getProjectDetail(userId: string, projectId: string): Promi
     people,
   };
 }
+
+/** One task with its project's statuses, for the full task page. */
+export async function getTaskDetail(userId: string, taskId: string): Promise<{ task: TaskItem; project: { id: string; name: string; statuses: StatusOption[] }; workspace: { id: string; name: string }; people: Person[] } | null> {
+  if (isDemoMode()) {
+    for (let i = 0x300; i <= 0x307; i++) {
+      const d = demoProjectDetail(i.toString(16).padStart(24, '0'));
+      const task = d?.tasks.find(t => t.id === taskId);
+      if (d && task) return { task, project: { id: d.project.id, name: d.project.name, statuses: d.project.taskStatuses }, workspace: d.workspace, people: d.people };
+    }
+    return null;
+  }
+  const tid = oid(taskId);
+  if (!tid) return null;
+  await dbConnect();
+  const t = await Task.collection.findOne({ _id: tid }, { projection: TASK_FIELDS }) as Doc | null;
+  if (!t) return null;
+  const pid = oid(t.projectId || t.project_id);
+  const p = pid ? await Project.collection.findOne({ _id: pid }, { projection: { name: 1, workspaceId: 1, workspace_id: 1, taskStatuses: 1 } }) as Doc | null : null;
+  if (!p) return null;
+  const workspaceId = String(p.workspaceId || p.workspace_id || '');
+  if (!(await hasWorkspaceAccess(userId, workspaceId))) return null;
+  const statuses = normalizeProjectTaskStatuses(p.taskStatuses || DEFAULT_PROJECT_TASK_STATUSES);
+  const [w, people] = await Promise.all([oid(workspaceId) ? Workspace.collection.findOne({ _id: oid(workspaceId)! }, { projection: { name: 1 } }) : null, loadPeople()]);
+  return { task: toTask(t, statuses), project: { id: String(p._id), name: String(p.name || 'Project'), statuses }, workspace: { id: workspaceId, name: String(w?.name || 'Workspace') }, people };
+}
+
+/** Every accessible project with its stats, grouped by workspace (the Projects page). */
+export async function getProjectDirectory(userId: string): Promise<{ workspaces: { id: string; name: string; projects: ProjectSummary[] }[]; people: Person[] }> {
+  if (isDemoMode()) {
+    const { workspaces, people } = demoWorkspaces();
+    return { people, workspaces: workspaces.map(w => ({ id: w.id, name: w.name, projects: demoWorkspaceDetail(w.id)?.projects || [] })) };
+  }
+  await dbConnect();
+  const ids = await getAccessibleWorkspaceIds(userId);
+  const [workspaces, projects] = await Promise.all([
+    Workspace.collection.find({ _id: { $in: ids.map(oid).filter(Boolean) as mongoose.Types.ObjectId[] } }, { projection: { name: 1 } }).sort({ name: 1 }).toArray() as Promise<Doc[]>,
+    Project.collection.find({ workspaceId: anyIdForm(ids) }, { projection: { name: 1, description: 1, workspaceId: 1, workspace_id: 1, deadline: 1, end_date: 1, status: 1, taskStatuses: 1, ownerId: 1 } }).sort({ updatedAt: -1 }).toArray() as Promise<Doc[]>,
+  ]);
+  const [tasksByProject, people] = await Promise.all([tasksForProjects(projects), loadPeople()]);
+  return {
+    people,
+    workspaces: workspaces.map(w => ({
+      id: String(w._id), name: String(w.name || 'Workspace'),
+      projects: projects.filter(p => String(p.workspaceId || p.workspace_id) === String(w._id)).map(p => summarizeProject(p, tasksByProject.get(String(p._id)) || [])),
+    })),
+  };
+}

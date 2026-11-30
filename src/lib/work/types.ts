@@ -81,3 +81,15 @@ export type MyWork = {
 
 export type TimeEntryItem = { id: string; taskId: string; taskTitle: string; projectId: string; projectName: string; workspaceName: string; start: string; end: string; seconds: number; note: string; source: 'TIMER' | 'MANUAL' };
 export type Timesheet = { from: string; to: string; entries: TimeEntryItem[]; tasks: MyTask[]; recentTaskIds: string[] };
+
+export type PersonStats = { id: string; name: string; email: string; title?: string; seconds: number; done: number; open: number; overdue: number; topProject?: string };
+export type Analytics = {
+  rangeDays: number;
+  /** Your hours per day for the range (oldest first) and per project. */
+  myDaily: { day: string; seconds: number }[];
+  myByProject: { name: string; workspace: string; seconds: number }[];
+  myDonePerWeek: { week: string; done: number; onTime: number }[];
+  mine: { seconds: number; done: number; onTimeRate: number | null; open: number; overdue: number };
+  /** Team view, for company and workspace admins only. */
+  team?: { people: PersonStats[]; byProject: { name: string; workspace: string; seconds: number; people: number }[]; seconds: number };
+};

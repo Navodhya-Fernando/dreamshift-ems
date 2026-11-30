@@ -9,8 +9,8 @@ import Notification from '@/models/Notification';
 import { DEFAULT_PROJECT_TASK_STATUSES, normalizeProjectTaskStatuses } from '@/lib/taskStatuses';
 import { isDoneStatus } from './metrics';
 import { anyIdForm, iso, loadPeople, oid, TASK_FIELDS, toTask } from './data';
-import { demoInbox, demoMyWork, demoTimesheet, isDemoMode } from './demo';
-import type { InboxItem, MyProject, MyTask, MyWork, Timesheet } from './types';
+import { demoAnalytics, demoInbox, demoMyWork, demoTimesheet, isDemoMode } from './demo';
+import type { Analytics, InboxItem, MyProject, MyTask, MyWork, PersonStats, Timesheet } from './types';
 
 type Doc = Record<string, unknown> & { _id: mongoose.Types.ObjectId };
 const DONE_WINDOW_DAYS = 14;
@@ -113,4 +113,71 @@ export async function getTimesheet(userId: string, from: Date, to: Date): Promis
       };
     }),
   };
+}
+
+const ymdUTC = (d: Date) => d.toISOString().slice(0, 10);
+
+/**
+ * Hours and delivery for the last `days` days. Everyone sees their own numbers; managers also get the team view
+ * (hours per person and per project from time entries, tasks completed, open and overdue per person).
+ * All figures come from aggregations, so no task or entry documents are sent to the browser.
+ */
+export async function getAnalytics(userId: string, days: number, withTeam: boolean): Promise<Analytics> {
+  if (isDemoMode()) return demoAnalytics(days, withTeam);
+  const uid = oid(userId);
+  await dbConnect();
+  const now = new Date();
+  const since = new Date(now); since.setUTCHours(0, 0, 0, 0); since.setUTCDate(since.getUTCDate() - (days - 1));
+  const eightWeeks = new Date(now.getTime() - 56 * 86_400_000);
+  const doneMatch = { status: { $in: DONE_FORMS } };
+
+  const [work, myDaily, myProj, myWeeks, team, teamDone, teamOpen] = await Promise.all([
+    getMyWork(userId),
+    TimeEntry.collection.aggregate<{ _id: string; s: number }>([{ $match: { userId: uid, startTime: { $gte: since } } }, { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$startTime' } }, s: { $sum: '$durationSeconds' } } }]).toArray(),
+    TimeEntry.collection.aggregate<{ _id: mongoose.Types.ObjectId; s: number }>([{ $match: { userId: uid, startTime: { $gte: since } } }, { $group: { _id: '$projectId', s: { $sum: '$durationSeconds' } } }, { $sort: { s: -1 } }, { $limit: 8 }]).toArray(),
+    Task.collection.aggregate<{ _id: string; done: number; onTime: number }>([
+      { $match: { $and: [assignedTo(userId), doneMatch, { endDate: { $gte: eightWeeks } }] } },
+      { $group: { _id: { $dateToString: { format: '%G-W%V', date: '$endDate' } }, done: { $sum: 1 }, onTime: { $sum: { $cond: [{ $or: [{ $not: ['$dueDate'] }, { $lte: ['$endDate', { $add: ['$dueDate', 86_400_000] }] }] }, 1, 0] } } } },
+    ]).toArray(),
+    withTeam ? TimeEntry.collection.aggregate<{ _id: { u: mongoose.Types.ObjectId; p: mongoose.Types.ObjectId }; s: number }>([{ $match: { startTime: { $gte: since } } }, { $group: { _id: { u: '$userId', p: '$projectId' }, s: { $sum: '$durationSeconds' } } }]).toArray() : Promise.resolve([]),
+    withTeam ? Task.collection.aggregate<{ _id: mongoose.Types.ObjectId; n: number }>([{ $match: { ...doneMatch, endDate: { $gte: since } } }, { $unwind: '$assigneeIds' }, { $group: { _id: '$assigneeIds', n: { $sum: 1 } } }]).toArray() : Promise.resolve([]),
+    withTeam ? Task.collection.aggregate<{ _id: mongoose.Types.ObjectId; open: number; overdue: number }>([{ $match: { status: { $nin: DONE_FORMS } } }, { $unwind: '$assigneeIds' }, { $group: { _id: '$assigneeIds', open: { $sum: 1 }, overdue: { $sum: { $cond: [{ $and: [{ $ne: [{ $type: '$dueDate' }, 'missing'] }, { $lt: ['$dueDate', now] }] }, 1, 0] } } } }]).toArray() : Promise.resolve([]),
+  ]);
+
+  const projectOf = new Map(work.projects.map(p => [p.id, p]));
+  const dailyMap = new Map(myDaily.map(d => [d._id, d.s]));
+  const daily = Array.from({ length: days }, (_, i) => { const d = new Date(since); d.setUTCDate(d.getUTCDate() + i); const k = ymdUTC(d); return { day: k, seconds: dailyMap.get(k) || 0 }; });
+  const weeks = [...myWeeks].sort((a, b) => a._id.localeCompare(b._id)).map(w => ({ week: w._id, done: w.done, onTime: w.onTime }));
+  const doneRange = work.done.filter(t => t.endDate && Date.parse(t.endDate) >= since.getTime());
+  const onTime = doneRange.filter(t => !t.dueDate || Date.parse(t.endDate!) <= Date.parse(t.dueDate) + 86_400_000).length;
+
+  const result: Analytics = {
+    rangeDays: days,
+    myDaily: daily,
+    myByProject: myProj.map(p => ({ name: projectOf.get(String(p._id))?.name || 'Project', workspace: projectOf.get(String(p._id))?.workspaceName || '', seconds: p.s })),
+    myDonePerWeek: weeks,
+    mine: { seconds: daily.reduce((n, d) => n + d.seconds, 0), done: doneRange.length, onTimeRate: doneRange.length ? Math.round((onTime / doneRange.length) * 100) : null, open: work.open.length, overdue: work.open.filter(t => t.dueDate && Date.parse(t.dueDate) < now.getTime()).length },
+  };
+
+  if (withTeam) {
+    const people = new Map<string, PersonStats>(work.people.map(p => [p.id, { id: p.id, name: p.name, email: p.email, title: p.title, seconds: 0, done: 0, open: 0, overdue: 0 }]));
+    const topBy = new Map<string, Map<string, number>>();
+    const byProject = new Map<string, { s: number; users: Set<string> }>();
+    for (const r of team) {
+      const u = String(r._id.u), p = String(r._id.p);
+      const ps = people.get(u); if (ps) ps.seconds += r.s;
+      const m = topBy.get(u) || new Map(); m.set(p, (m.get(p) || 0) + r.s); topBy.set(u, m);
+      const bp = byProject.get(p) || { s: 0, users: new Set<string>() }; bp.s += r.s; bp.users.add(u); byProject.set(p, bp);
+    }
+    for (const r of teamDone) { const ps = people.get(String(r._id)); if (ps) ps.done = r.n; }
+    for (const r of teamOpen) { const ps = people.get(String(r._id)); if (ps) { ps.open = r.open; ps.overdue = r.overdue; } }
+    for (const [u, m] of topBy) { const top = [...m.entries()].sort((a, b) => b[1] - a[1])[0]; const ps = people.get(u); if (ps && top) ps.topProject = projectOf.get(top[0])?.name; }
+    const list = [...people.values()].filter(p => p.seconds || p.done || p.open).sort((a, b) => b.seconds - a.seconds || b.done - a.done);
+    result.team = {
+      people: list,
+      seconds: list.reduce((n, p) => n + p.seconds, 0),
+      byProject: [...byProject.entries()].map(([id, v]) => ({ name: projectOf.get(id)?.name || 'Project', workspace: projectOf.get(id)?.workspaceName || '', seconds: v.s, people: v.users.size })).sort((a, b) => b.seconds - a.seconds).slice(0, 12),
+    };
+  }
+  return result;
 }

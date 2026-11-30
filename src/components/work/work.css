@@ -268,3 +268,46 @@ button.w-row { width: 100%; text-align: left; }
 .w-switch input { margin-top: 3px; width: 16px; height: 16px; accent-color: var(--acc); flex: none; }
 .w-switch small { display: block; font-weight: 400; }
 @media (max-width: 700px) { .w-timer.on { flex-direction: column; align-items: stretch; } .w-te { flex-wrap: wrap; } .w-te .tm { width: auto; margin-left: 22px; text-align: left; } .w-form3 { grid-template-columns: 1fr 1fr; } .w-form3 > :first-child { grid-column: 1 / -1; } }
+.w-taskpage { display: flex; flex-direction: column; overflow: hidden; }
+.w-taskpage .w-pb { padding: 20px 24px 28px; }
+.w-crumbs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; color: var(--ink3); font-weight: 550; margin-bottom: 12px; }
+.w-crumbs a:hover { color: var(--ink); }
+.w-star { font-size: 16px; line-height: 1; color: var(--hair); width: 24px; height: 24px; border-radius: 6px; }
+.w-star:hover { color: var(--orange); background: var(--well); }
+.w-star.on { color: #ff9f0a; }
+.w-ch h2 a:hover { color: var(--acc-ink); }
+
+/* Forms: steps, drop zone, help */
+.w-steps { list-style: none; counter-reset: s; display: grid; gap: 18px; padding: 0; margin: 0; }
+.w-steps > li { counter-increment: s; display: grid; gap: 8px; padding-left: 36px; position: relative; }
+.w-steps > li::before { content: counter(s); position: absolute; left: 0; top: -1px; width: 24px; height: 24px; border-radius: 50%; background: var(--acc-soft); color: var(--acc-ink); font-weight: 700; font-size: 12.5px; display: grid; place-items: center; }
+.w-steps > li > b { font-weight: 650; }
+.w-drop { display: flex; align-items: center; gap: 12px; padding: 18px; border: 1.5px dashed var(--hair); border-radius: 12px; color: var(--ink2); cursor: pointer; position: relative; }
+.w-drop:hover { border-color: var(--acc); color: var(--acc-ink); }
+.w-drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.w-details summary { cursor: pointer; color: var(--acc-ink); font-weight: 550; margin: 4px 0 8px; }
+.input.mono, textarea.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
+.w-help h2 { font-size: 15px; font-weight: 650; margin-bottom: 6px; }
+.w-help p { color: var(--ink2); line-height: 1.5; margin-bottom: 10px; }
+.w-help .w-tbl td { padding: 7px 0; font-size: 13px; }
+.w-help code, .w-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; background: var(--well); padding: 1px 5px; border-radius: 5px; }
+.w-ok { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: var(--green-soft); color: var(--green); font-weight: 550; }
+.w-ok a { text-decoration: underline; }
+.w-form h2 { font-size: 15px; font-weight: 650; margin-bottom: 4px; }
+.w-form .f { display: block; font-weight: 600; font-size: 13px; margin: 12px 0 6px; }
+.w-form .ftr { display: flex; justify-content: flex-end; gap: 8px; }
+.w-hint { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--well); color: var(--ink2); font-size: 13px; line-height: 1.5; }
+.w-row .t > small + small { margin-top: 1px; }
+.w-steps > li > span { line-height: 1.5; font-size: 13.5px; }
+
+/* Analytics */
+.w-seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: 10px; background: var(--well); }
+.w-seg a { padding: 5px 12px; border-radius: 8px; font-weight: 550; color: var(--ink2); font-size: 13px; }
+.w-seg a.on { background: var(--card2); color: var(--ink); box-shadow: 0 1px 3px var(--shadow); }
+.w-bars { display: grid; gap: 6px; align-items: end; height: 190px; }
+.w-barcol { display: grid; grid-template-rows: 18px 1fr 18px; height: 100%; text-align: center; min-width: 0; }
+.w-barcol i { align-self: end; width: 100%; max-width: 38px; justify-self: center; border-radius: 6px 6px 2px 2px; background: var(--acc); min-height: 0; }
+.w-barcol .v { font-size: 11px; color: var(--ink3); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
+.w-barcol .l { font-size: 11px; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-top: 4px; }
+.w-card > .p, .w-card .p { padding: 16px; }
+@media (max-width: 700px) { .w-hide-sm { display: none; } .w-seg a { padding: 5px 8px; } }

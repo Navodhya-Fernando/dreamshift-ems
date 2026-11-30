@@ -4,7 +4,7 @@ import Icon from '@/components/ui/Icon';
 import { idleDetector, readIdleSettings, requestSystemIdle, writeIdleSettings, type IdleSettings } from './idle';
 
 /** "Away detection" settings: on/off, how long counts as away, and system-wide detection where the browser supports it. */
-export default function IdleSettingsButton({ asCard = false }: { asCard?: boolean }) {
+export default function IdleSettingsButton({ label = 'Away detection' }: { label?: string }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [cfg, setCfg] = useState<IdleSettings | null>(null);
   const [note, setNote] = useState('');
@@ -13,7 +13,7 @@ export default function IdleSettingsButton({ asCard = false }: { asCard?: boolea
   const open = () => { setCfg(readIdleSettings()); setNote(''); ref.current?.showModal(); };
 
   return <>
-    <button type="button" className={asCard ? 'btn' : 'btn'} onClick={open}><Icon name="timer" size={16} />Away detection</button>
+    <button type="button" className="btn" onClick={open}><Icon name="timer" size={16} />{label}</button>
     <dialog ref={ref} className="w-modal" aria-label="Away detection" onClick={e => { if (e.target === ref.current) ref.current?.close(); }}>
       {cfg && <>
         <h2>Away detection</h2>

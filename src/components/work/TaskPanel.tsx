@@ -24,10 +24,12 @@ type Props = {
   onClose: () => void;
   onRemoved: () => void;
   onDuplicated: () => void;
+  /** Render in the page instead of as a slide-over (the full task page). */
+  inline?: boolean;
 };
 
 /** Side panel for one task. Keyed by task id by the parent, so every task starts with fresh local state. */
-export default function TaskPanel({ task, projectName, statuses, people, onPatch, onClose, onRemoved, onDuplicated }: Props) {
+export default function TaskPanel({ task, projectName, statuses, people, onPatch, onClose, onRemoved, onDuplicated, inline = false }: Props) {
   const [full, setFull] = useState<TaskFull | null>(null);
   const [loadError, setLoadError] = useState('');
   const [picker, setPicker] = useState(false);
@@ -46,11 +48,12 @@ export default function TaskPanel({ task, projectName, statuses, people, onPatch
   }, [task.id]);
 
   useEffect(() => {
+    if (inline) return;
     panel.current?.focus();
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) onClose(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [onClose, inline]);
 
   const saveSubtasks = async (next: TaskFull['subtasks']) => {
     const prev = full;
@@ -63,16 +66,14 @@ export default function TaskPanel({ task, projectName, statuses, people, onPatch
   const done = task.status === 'DONE';
 
   if (!mounted) return null;
-  // Portal to <body>: a glass ancestor would otherwise become the backdrop root and the panel could not blur the page.
-  return createPortal(<>
-    <div className="w-scrim" onClick={onClose} aria-hidden="true" />
-    <div ref={panel} className="w-panel" role="dialog" aria-modal="true" aria-label={task.title} tabIndex={-1}>
+  const body = (
+    <div ref={panel} className={inline ? 'w-card w-taskpage' : 'w-panel'} role={inline ? undefined : 'dialog'} aria-modal={inline ? undefined : true} aria-label={task.title} tabIndex={-1}>
       <div className="w-ph">
         <span className="crumb">{projectName}</span>
         <button type="button" className={`btn ${running ? 'btn-primary' : ''}`} disabled={timerBusy} onClick={() => void act(running ? 'stop' : 'start', task.id)} title={running ? 'Stop the timer' : 'Track time on this task'}>
           {running ? <><span className="w-live" aria-hidden="true" />Stop timer</> : <><PlayGlyph size={11} />Start timer</>}
         </button>
-        <Link href={`/tasks/${task.id}`} className="btn btn-ghost icon-btn" title="Open full page" aria-label="Open full page"><Icon name="link" size={17} /></Link>
+        {!inline && <Link href={`/tasks/${task.id}`} className="btn btn-ghost icon-btn" title="Open full page" aria-label="Open full page"><Icon name="link" size={17} /></Link>}
         <button type="button" className="btn btn-ghost icon-btn" disabled={busy} title="Duplicate" aria-label="Duplicate task" onClick={async () => {
           setBusy(true);
           try { await duplicateTask(task.id); toastSuccess('Task duplicated'); onDuplicated(); } catch (e) { toastError(e instanceof Error ? e.message : 'Could not duplicate'); } finally { setBusy(false); }
@@ -82,7 +83,7 @@ export default function TaskPanel({ task, projectName, statuses, people, onPatch
           setBusy(true);
           try { await deleteTask(task.id); toastSuccess('Task deleted'); onRemoved(); } catch (e) { toastError(e instanceof Error ? e.message : 'Could not delete'); setBusy(false); }
         }}><Icon name="trash" size={17} /></button>
-        <button type="button" className="btn btn-ghost icon-btn" onClick={onClose} aria-label="Close panel"><Icon name="close" size={18} /></button>
+        {!inline && <button type="button" className="btn btn-ghost icon-btn" onClick={onClose} aria-label="Close panel"><Icon name="close" size={18} /></button>}
       </div>
 
       <div className="w-pb">
@@ -188,5 +189,8 @@ export default function TaskPanel({ task, projectName, statuses, people, onPatch
         </div>
       </div>
     </div>
-  </>, document.body);
+  );
+  if (inline) return body;
+  // Portal to <body>: a glass ancestor would otherwise become the backdrop root and the panel could not blur the page.
+  return createPortal(<><div className="w-scrim" onClick={onClose} aria-hidden="true" />{body}</>, document.body);
 }
