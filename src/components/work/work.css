@@ -242,3 +242,29 @@ button.w-row { width: 100%; text-align: left; }
 .w-split-wide { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
 @media (max-width: 1100px) { .w-split-wide { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 700px) { .w-hrow .w-pr, .w-hrow .w-st { display: none; } .w-ch .w-due { flex-basis: 100%; order: 3; } }
+.w-idle { display: grid; gap: 8px; margin-top: 16px; }
+.w-idle .btn { justify-content: center; min-height: 38px; }
+
+/* Timesheet */
+.w-timer { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.w-timer.on { align-items: center; padding: 18px 20px; }
+.w-timer-f { min-width: 160px; }
+.w-timer-f .f { display: block; font-weight: 600; font-size: 12.5px; margin-bottom: 6px; color: var(--ink2); }
+.w-timer-go { min-height: 36px; }
+.w-timer-task { display: block; font-size: 17px; font-weight: 650; margin: 4px 0 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.w-timer-clock { font-size: 34px; font-weight: 700; letter-spacing: -.02em; margin: 0 8px; }
+.w-livedot { width: 9px; height: 9px; border-radius: 50%; background: var(--green); animation: ds-pulse 1.6s infinite; }
+.w-livedot.off { background: var(--orange); animation: none; }
+.w-recent { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--hair2); }
+.w-chipbtn { cursor: pointer; padding: 0 10px; height: 28px; border: 1px solid var(--hair); background: var(--card2); max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.w-chipbtn:hover { border-color: var(--acc); color: var(--acc-ink); }
+.w-ts th small { display: block; font-weight: 500; color: var(--ink3); }
+.w-ts th.today { color: var(--acc-ink); }
+.w-ts tfoot td { font-weight: 650; border-top: 1px solid var(--hair); }
+.w-te .tm { flex: none; width: 150px; text-align: right; }
+.w-te .dur { flex: none; width: 70px; text-align: right; }
+.w-form3 { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 0 12px; }
+.w-switch { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; font-weight: 550; cursor: pointer; }
+.w-switch input { margin-top: 3px; width: 16px; height: 16px; accent-color: var(--acc); flex: none; }
+.w-switch small { display: block; font-weight: 400; }
+@media (max-width: 700px) { .w-timer.on { flex-direction: column; align-items: stretch; } .w-te { flex-wrap: wrap; } .w-te .tm { width: auto; margin-left: 22px; text-align: left; } .w-form3 { grid-template-columns: 1fr 1fr; } .w-form3 > :first-child { grid-column: 1 / -1; } }

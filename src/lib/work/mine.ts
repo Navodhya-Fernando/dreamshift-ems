@@ -9,8 +9,8 @@ import Notification from '@/models/Notification';
 import { DEFAULT_PROJECT_TASK_STATUSES, normalizeProjectTaskStatuses } from '@/lib/taskStatuses';
 import { isDoneStatus } from './metrics';
 import { anyIdForm, iso, loadPeople, oid, TASK_FIELDS, toTask } from './data';
-import { demoInbox, demoMyWork, isDemoMode } from './demo';
-import type { InboxItem, MyProject, MyTask, MyWork } from './types';
+import { demoInbox, demoMyWork, demoTimesheet, isDemoMode } from './demo';
+import type { InboxItem, MyProject, MyTask, MyWork, Timesheet } from './types';
 
 type Doc = Record<string, unknown> & { _id: mongoose.Types.ObjectId };
 const DONE_WINDOW_DAYS = 14;
@@ -82,4 +82,35 @@ export async function getInbox(userId: string, limit = 50, before?: string): Pro
     id: String(n._id), type: (['assignment', 'mention', 'deadline'].includes(String(n.type)) ? n.type : 'system') as InboxItem['type'],
     title: String(n.title || ''), message: String(n.message || ''), link: n.link ? String(n.link) : undefined, isRead: Boolean(n.isRead), createdAt: iso(n.createdAt) || new Date().toISOString(),
   }));
+}
+
+/**
+ * Time entries between two instants plus the tasks you can track against.
+ * The page asks for the local week padded by a day on each side; the browser trims to its own time zone.
+ */
+export async function getTimesheet(userId: string, from: Date, to: Date): Promise<Timesheet> {
+  if (isDemoMode()) return demoTimesheet(from, to);
+  const uid = oid(userId);
+  if (!uid) return { from: from.toISOString(), to: to.toISOString(), entries: [], tasks: [], recentTaskIds: [] };
+  await dbConnect();
+  const [work, raw, recent] = await Promise.all([
+    getMyWork(userId),
+    TimeEntry.collection.find({ userId: uid, startTime: { $gte: from, $lt: to } }, { projection: { taskId: 1, projectId: 1, startTime: 1, endTime: 1, durationSeconds: 1, note: 1, source: 1 } }).sort({ startTime: -1 }).limit(1000).toArray(),
+    TimeEntry.collection.aggregate<{ _id: mongoose.Types.ObjectId }>([{ $match: { userId: uid } }, { $sort: { startTime: -1 } }, { $limit: 60 }, { $group: { _id: '$taskId', at: { $max: '$startTime' } } }, { $sort: { at: -1 } }, { $limit: 6 }]).toArray(),
+  ]);
+  const taskIds = [...new Set(raw.map(e => String(e.taskId)))];
+  const titles = taskIds.length ? await Task.collection.find({ _id: { $in: taskIds.map(oid).filter(Boolean) as mongoose.Types.ObjectId[] } }, { projection: { title: 1 } }).toArray() : [];
+  const titleOf = new Map(titles.map(t => [String(t._id), String(t.title || 'Task')]));
+  const projectOf = new Map(work.projects.map(p => [p.id, p]));
+  return {
+    from: from.toISOString(), to: to.toISOString(), tasks: work.open,
+    recentTaskIds: recent.map(r => String(r._id)),
+    entries: raw.map(e => {
+      const p = projectOf.get(String(e.projectId));
+      return {
+        id: String(e._id), taskId: String(e.taskId), taskTitle: titleOf.get(String(e.taskId)) || 'Deleted task', projectId: String(e.projectId), projectName: p?.name || 'Project', workspaceName: p?.workspaceName || '',
+        start: iso(e.startTime) || '', end: iso(e.endTime) || '', seconds: Number(e.durationSeconds || 0), note: String(e.note || ''), source: String(e.source).toUpperCase() === 'MANUAL' ? 'MANUAL' as const : 'TIMER' as const,
+      };
+    }),
+  };
 }

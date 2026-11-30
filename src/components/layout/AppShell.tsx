@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import Sidebar from './Sidebar';
 import TimerProvider from './TimerProvider';
+import IdleWatcher from '@/components/time/IdleWatcher';
 import ShellTopbar from './ShellTopbar';
 import ToastViewport from '@/components/ui/ToastViewport';
 import { useCachedApi } from '@/lib/useCachedApi';
@@ -46,6 +47,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <main className="ds-view" id="main">{children}</main>
         </div>
         <ToastViewport />
+        <IdleWatcher />
       </div>
     </TimerProvider>
   );

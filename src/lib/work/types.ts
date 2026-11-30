@@ -78,3 +78,6 @@ export type MyWork = {
   loggedThisWeek: number;
   loggedToday: number;
 };
+
+export type TimeEntryItem = { id: string; taskId: string; taskTitle: string; projectId: string; projectName: string; workspaceName: string; start: string; end: string; seconds: number; note: string; source: 'TIMER' | 'MANUAL' };
+export type Timesheet = { from: string; to: string; entries: TimeEntryItem[]; tasks: MyTask[]; recentTaskIds: string[] };

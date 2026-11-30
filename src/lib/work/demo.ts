@@ -1,6 +1,6 @@
 import { normalizeProjectTaskStatuses, DEFAULT_PROJECT_TASK_STATUSES } from '@/lib/taskStatuses';
 import { isDoneStatus, isOverdue, projectHealth, statsFor, workspaceHealth } from './metrics';
-import type { InboxItem, MyWork, Person, ProjectDetail, ProjectSummary, TaskItem, WorkspaceDetail, WorkspaceSummary } from './types';
+import type { InboxItem, MyWork, Timesheet, Person, ProjectDetail, ProjectSummary, TaskItem, WorkspaceDetail, WorkspaceSummary } from './types';
 
 /**
  * Sample data for reviewing the interface without a database (local development only).
@@ -120,4 +120,24 @@ export function demoInbox(): InboxItem[] {
     { id: id(0x503), type: 'deadline', title: 'Overdue', message: '"Invest Victoria follow-up deck" was due 3 days ago.', link: `/tasks?task=${TASKS[9].id}`, isRead: true, createdAt: ago(26) },
     { id: id(0x504), type: 'system', title: 'Weekly report ready', message: 'Career Services completed 12 tasks this week.', link: `/projects/workspace/${WS[0].id}`, isRead: true, createdAt: ago(50) },
   ];
+}
+
+export function demoTimesheet(from: Date, to: Date): Timesheet {
+  const work = demoMyWork();
+  const pick = [0, 6, 9, 1, 12, 19];
+  const entries: Timesheet['entries'] = [];
+  const monday = new Date(); monday.setHours(0, 0, 0, 0); monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  for (let d = 0; d < 7; d++) {
+    const base = new Date(monday); base.setDate(base.getDate() + d);
+    if (base > new Date()) break;
+    if (base.getDay() === 0) continue;
+    [[9, 0, 95], [11, 0, 70], [14, 15, 110], [16, 30, 45]].slice(0, base.getDay() === 6 ? 1 : 4).forEach(([h, m, mins], k) => {
+      const t = TASKS[pick[(d + k) % pick.length]]; const p = PROJECTS.find(x => x.id === t.projectId)!;
+      const start = new Date(base); start.setHours(h, m, 0, 0);
+      const end = new Date(start.getTime() + mins * 60_000);
+      if (end > new Date()) return;
+      entries.push({ id: id(0x600 + d * 10 + k), taskId: t.id, taskTitle: t.title, projectId: p.id, projectName: p.name, workspaceName: WS[p.ws].name, start: start.toISOString(), end: end.toISOString(), seconds: mins * 60, note: k === 1 ? 'Client calls and notes' : '', source: k === 3 ? 'MANUAL' : 'TIMER' });
+    });
+  }
+  return { from: from.toISOString(), to: to.toISOString(), entries: entries.reverse(), tasks: work.open, recentTaskIds: [...new Set(entries.map(e => e.taskId))].slice(0, 5) };
 }
