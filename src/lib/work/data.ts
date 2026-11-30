@@ -14,14 +14,14 @@ import type { Person, ProjectDetail, ProjectSummary, StatusOption, TaskItem, Wor
 import { demoProjectDetail, demoWorkspaceDetail, demoWorkspaces, isDemoMode } from './demo';
 
 type Doc = Record<string, unknown> & { _id: mongoose.Types.ObjectId };
-const oid = (v: unknown) => (mongoose.isValidObjectId(String(v)) ? new mongoose.Types.ObjectId(String(v)) : null);
-const iso = (v: unknown) => { if (!v) return undefined; const d = new Date(v as string); return Number.isNaN(d.getTime()) ? undefined : d.toISOString(); };
+export const oid = (v: unknown) => (mongoose.isValidObjectId(String(v)) ? new mongoose.Types.ObjectId(String(v)) : null);
+export const iso = (v: unknown) => { if (!v) return undefined; const d = new Date(v as string); return Number.isNaN(d.getTime()) ? undefined : d.toISOString(); };
 /** Matches an id stored either as an ObjectId (canonical) or as a string (records written before the cleanup), using one indexed field. */
-const anyIdForm = (ids: Array<string | mongoose.Types.ObjectId>) => ({ $in: ids.flatMap(id => [new mongoose.Types.ObjectId(String(id)), String(id)]) });
+export const anyIdForm = (ids: Array<string | mongoose.Types.ObjectId>) => ({ $in: ids.flatMap(id => [new mongoose.Types.ObjectId(String(id)), String(id)]) });
 
-const TASK_FIELDS = { title: 1, status: 1, priority: 1, assigneeId: 1, assigneeIds: 1, dueDate: 1, due_date: 1, startDate: 1, start_date: 1, endDate: 1, createdAt: 1, created_at: 1, updatedAt: 1, timeSpent: 1, subtasks: 1, projectId: 1, project_id: 1 } as const;
+export const TASK_FIELDS = { title: 1, status: 1, priority: 1, assigneeId: 1, assigneeIds: 1, dueDate: 1, due_date: 1, startDate: 1, start_date: 1, endDate: 1, createdAt: 1, created_at: 1, updatedAt: 1, timeSpent: 1, subtasks: 1, projectId: 1, project_id: 1 } as const;
 
-function toTask(t: Doc, statuses: StatusOption[]): TaskItem {
+export function toTask(t: Doc, statuses: StatusOption[]): TaskItem {
   const ids = new Set<string>();
   for (const v of Array.isArray(t.assigneeIds) ? t.assigneeIds : []) if (v) ids.add(String(v));
   if (t.assigneeId) ids.add(String(t.assigneeId));
@@ -44,7 +44,7 @@ function toTask(t: Doc, statuses: StatusOption[]): TaskItem {
   };
 }
 
-async function loadPeople(ids?: string[]): Promise<Person[]> {
+export async function loadPeople(ids?: string[]): Promise<Person[]> {
   const filter = ids ? { _id: { $in: ids.map(oid).filter(Boolean) } } : { employmentStatus: { $ne: 'LEFT' } };
   const users = await User.find(filter, { name: 1, email: 1, image: 1, linkedinProfilePicUrl: 1, designation: 1 }).sort({ name: 1 }).lean();
   return users.map(u => ({ id: String(u._id), name: u.name || u.email, email: u.email, image: u.linkedinProfilePicUrl || u.image || undefined, title: u.designation || undefined }));

@@ -20,10 +20,10 @@ export async function loadTask(id: string): Promise<TaskFull> {
 }
 
 type RawTask = { _id: string; title?: string; status?: string; priority?: string; assigneeIds?: unknown[]; dueDate?: string; startDate?: string; createdAt?: string; updatedAt?: string };
-export async function createTask(projectId: string, input: { title: string; status: string; dueDate?: string; assigneeIds?: string[] }): Promise<TaskItem> {
+export async function createTask(projectId: string, input: { title: string; status: string; dueDate?: string | null; startDate?: string | null; assigneeIds?: string[]; priority?: string; description?: string }): Promise<TaskItem> {
   const d = await call<RawTask>('/api/tasks', { method: 'POST', body: JSON.stringify({ projectId, priority: 'MEDIUM', subtasks: [], ...input }) });
   return {
-    id: String(d._id), title: d.title || input.title, status: d.status || input.status, priority: normalizePriority(d.priority),
+    id: String(d._id), title: d.title || input.title, status: d.status || input.status, priority: normalizePriority(d.priority || input.priority),
     assigneeIds: (d.assigneeIds || []).map(String), dueDate: d.dueDate, startDate: d.startDate, createdAt: d.createdAt, updatedAt: d.updatedAt,
     timeSpent: 0, subtaskTotal: 0, subtaskDone: 0, projectId,
   };

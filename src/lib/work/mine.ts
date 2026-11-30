@@ -1,0 +1,85 @@
+import 'server-only';
+import mongoose from 'mongoose';
+import dbConnect from '@/lib/mongoose';
+import Project from '@/models/Project';
+import Workspace from '@/models/Workspace';
+import Task from '@/models/Task';
+import TimeEntry from '@/models/TimeEntry';
+import Notification from '@/models/Notification';
+import { DEFAULT_PROJECT_TASK_STATUSES, normalizeProjectTaskStatuses } from '@/lib/taskStatuses';
+import { isDoneStatus } from './metrics';
+import { anyIdForm, iso, loadPeople, oid, TASK_FIELDS, toTask } from './data';
+import { demoInbox, demoMyWork, isDemoMode } from './demo';
+import type { InboxItem, MyProject, MyTask, MyWork } from './types';
+
+type Doc = Record<string, unknown> & { _id: mongoose.Types.ObjectId };
+const DONE_WINDOW_DAYS = 14;
+const DONE_FORMS = ['DONE', 'COMPLETED', 'Completed', 'Done', 'done', 'completed'];
+
+/** Tasks assigned to a user, matched on the indexed canonical fields (ids stored as ObjectId or, for old rows, string). */
+export const assignedTo = (userId: string) => ({ $or: [{ assigneeIds: anyIdForm([userId]) }, { assigneeId: anyIdForm([userId]) }] });
+
+function startOfWeek(now: Date) { const d = new Date(now); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; }
+
+/** Everything Home and My tasks need, in four parallel queries: no descriptions, comments or attachments. */
+export async function getMyWork(userId: string): Promise<MyWork> {
+  if (isDemoMode()) return demoMyWork();
+  await dbConnect();
+  const now = new Date();
+  const doneSince = new Date(now.getTime() - DONE_WINDOW_DAYS * 86_400_000);
+  const today = new Date(now); today.setHours(0, 0, 0, 0);
+  const uid = oid(userId);
+
+  const [openRaw, doneRaw, projectsRaw, time] = await Promise.all([
+    Task.collection.find({ ...assignedTo(userId), status: { $nin: DONE_FORMS } }, { projection: TASK_FIELDS }).sort({ dueDate: 1 }).limit(1000).toArray() as Promise<Doc[]>,
+    Task.collection.find({ $and: [assignedTo(userId), { status: { $in: DONE_FORMS } }, { $or: [{ endDate: { $gte: doneSince } }, { updatedAt: { $gte: doneSince } }] }] }, { projection: TASK_FIELDS }).sort({ updatedAt: -1 }).limit(200).toArray() as Promise<Doc[]>,
+    Project.collection.find({}, { projection: { name: 1, workspaceId: 1, workspace_id: 1, taskStatuses: 1, status: 1 } }).sort({ name: 1 }).toArray() as Promise<Doc[]>,
+    uid ? TimeEntry.collection.aggregate<{ _id: null; week: number; today: number }>([
+      { $match: { userId: uid, startTime: { $gte: startOfWeek(now) } } },
+      { $group: { _id: null, week: { $sum: '$durationSeconds' }, today: { $sum: { $cond: [{ $gte: ['$startTime', today] }, '$durationSeconds', 0] } } } },
+    ]).toArray() : Promise.resolve([]),
+  ]);
+
+  const wsIds = [...new Set(projectsRaw.map(p => String(p.workspaceId || p.workspace_id || '')).filter(Boolean))];
+  const [workspaces, people] = await Promise.all([
+    Workspace.collection.find({ _id: { $in: wsIds.map(oid).filter(Boolean) as mongoose.Types.ObjectId[] } }, { projection: { name: 1 } }).toArray(),
+    loadPeople(),
+  ]);
+  const wsName = new Map(workspaces.map(w => [String(w._id), String(w.name || 'Workspace')]));
+  const projects: MyProject[] = projectsRaw.map(p => ({
+    id: String(p._id), name: String(p.name || 'Untitled project'), workspaceName: wsName.get(String(p.workspaceId || p.workspace_id || '')) || 'Workspace',
+    statuses: normalizeProjectTaskStatuses(p.taskStatuses || DEFAULT_PROJECT_TASK_STATUSES), closed: String(p.status || '').toUpperCase() === 'CLOSED',
+  }));
+  const byId = new Map(projects.map(p => [p.id, p]));
+  const shape = (t: Doc): MyTask => {
+    const pid = String(t.projectId || t.project_id || '');
+    const p = byId.get(pid);
+    return { ...toTask(t, p?.statuses || DEFAULT_PROJECT_TASK_STATUSES), projectName: p?.name || 'No project', workspaceName: p?.workspaceName || '' };
+  };
+  const open = openRaw.map(shape).filter(t => !isDoneStatus(t.status));
+  return {
+    me: people.find(p => p.id === userId) || null,
+    open,
+    done: doneRaw.map(shape),
+    projects,
+    people,
+    loggedThisWeek: time[0]?.week || 0,
+    loggedToday: time[0]?.today || 0,
+  };
+}
+
+/** Latest notifications for the inbox and the home page. */
+export async function getInbox(userId: string, limit = 50, before?: string): Promise<InboxItem[]> {
+  if (isDemoMode()) return demoInbox();
+  const uid = oid(userId);
+  if (!uid) return [];
+  await dbConnect();
+  const rows = await Notification.collection.find(
+    { userId: uid, ...(before && !Number.isNaN(Date.parse(before)) ? { createdAt: { $lt: new Date(before) } } : {}) },
+    { projection: { type: 1, title: 1, message: 1, link: 1, isRead: 1, createdAt: 1 } },
+  ).sort({ createdAt: -1 }).limit(limit).toArray();
+  return rows.map(n => ({
+    id: String(n._id), type: (['assignment', 'mention', 'deadline'].includes(String(n.type)) ? n.type : 'system') as InboxItem['type'],
+    title: String(n.title || ''), message: String(n.message || ''), link: n.link ? String(n.link) : undefined, isRead: Boolean(n.isRead), createdAt: iso(n.createdAt) || new Date().toISOString(),
+  }));
+}

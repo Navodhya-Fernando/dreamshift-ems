@@ -368,7 +368,7 @@ export default function MessagesPage() {
     initialData: INITIAL_TASKS,
     enabled: Boolean(currentUserId),
     fetcher: async () => {
-      const res = await fetch('/api/tasks?scope=all', { cache: 'no-store' });
+      const res = await fetch('/api/tasks?scope=all&fields=lite&limit=300', { cache: 'no-store' });
       const json = await res.json();
       if (!json.success) throw new Error(json.error || 'Failed to load tasks');
       return (json.data || []) as TaskItem[];

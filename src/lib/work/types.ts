@@ -64,3 +64,17 @@ export type ProjectDetail = {
   tasks: TaskItem[];
   people: Person[];
 };
+
+export type MyTask = TaskItem & { projectName: string; workspaceName: string };
+export type MyProject = { id: string; name: string; workspaceName: string; statuses: StatusOption[]; closed: boolean };
+export type InboxItem = { id: string; type: 'assignment' | 'mention' | 'deadline' | 'system'; title: string; message: string; link?: string; isRead: boolean; createdAt: string };
+export type MyWork = {
+  me: Person | null;
+  open: MyTask[];
+  /** Completed in the last 14 days; older ones load on demand. */
+  done: MyTask[];
+  projects: MyProject[];
+  people: Person[];
+  loggedThisWeek: number;
+  loggedToday: number;
+};

@@ -1,6 +1,6 @@
 import { normalizeProjectTaskStatuses, DEFAULT_PROJECT_TASK_STATUSES } from '@/lib/taskStatuses';
 import { isDoneStatus, isOverdue, projectHealth, statsFor, workspaceHealth } from './metrics';
-import type { Person, ProjectDetail, ProjectSummary, TaskItem, WorkspaceDetail, WorkspaceSummary } from './types';
+import type { InboxItem, MyWork, Person, ProjectDetail, ProjectSummary, TaskItem, WorkspaceDetail, WorkspaceSummary } from './types';
 
 /**
  * Sample data for reviewing the interface without a database (local development only).
@@ -97,4 +97,27 @@ export function demoProjectDetail(projectId: string): ProjectDetail | null {
   const p = PROJECTS.find(x => x.id === projectId);
   if (!p) return null;
   return { project: { ...projectSummary(p), startDate: day(-14), taskStatuses: statuses }, workspace: { id: WS[p.ws].id, name: WS[p.ws].name }, tasks: TASKS.filter(t => t.projectId === p.id), people: PEOPLE };
+}
+
+/** "My work" as seen by the first sample person. */
+export function demoMyWork(): MyWork {
+  const me = PEOPLE[0];
+  const withNames = (t: TaskItem) => { const p = PROJECTS.find(x => x.id === t.projectId)!; return { ...t, projectName: p.name, workspaceName: WS[p.ws].name }; };
+  const mine = TASKS.filter(t => t.assigneeIds.includes(me.id) || t.assigneeIds.includes(P(2))).map(withNames);
+  return {
+    me, people: PEOPLE, loggedThisWeek: 41_400, loggedToday: 9_000,
+    open: mine.filter(t => !isDoneStatus(t.status)), done: mine.filter(t => isDoneStatus(t.status)),
+    projects: PROJECTS.map(p => ({ id: p.id, name: p.name, workspaceName: WS[p.ws].name, statuses, closed: false })),
+  };
+}
+
+export function demoInbox(): InboxItem[] {
+  const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+  return [
+    { id: id(0x500), type: 'mention', title: 'Afrah mentioned you', message: '@Rashmi can you check the November report for Dinil before it goes out?', link: `/projects/${PROJECTS[1].id}?task=${TASKS[6].id}`, isRead: false, createdAt: ago(0.4) },
+    { id: id(0x501), type: 'assignment', title: 'New task assigned', message: 'You were assigned to "Reply to 3 recruiter invites".', link: `/tasks?task=${TASKS[16].id}`, isRead: false, createdAt: ago(2) },
+    { id: id(0x502), type: 'deadline', title: 'Due today', message: '"Rewrite CV template pack" is due today.', link: `/tasks?task=${TASKS[0].id}`, isRead: false, createdAt: ago(5) },
+    { id: id(0x503), type: 'deadline', title: 'Overdue', message: '"Invest Victoria follow-up deck" was due 3 days ago.', link: `/tasks?task=${TASKS[9].id}`, isRead: true, createdAt: ago(26) },
+    { id: id(0x504), type: 'system', title: 'Weekly report ready', message: 'Career Services completed 12 tasks this week.', link: `/projects/workspace/${WS[0].id}`, isRead: true, createdAt: ago(50) },
+  ];
 }

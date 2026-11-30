@@ -96,6 +96,12 @@ async function handleGET(req: Request) {
     const scope = searchParams.get('scope'); // assigned | all
     const assigneeId = searchParams.get('assigneeId');
     const status = searchParams.get('status');
+    // Paging and lean payloads: ?fields=lite drops descriptions, subtasks and attachments; ?limit caps rows (max 500);
+    // ?before=<ISO date> returns rows updated before that time (for "load older").
+    const lite = searchParams.get('fields') === 'lite';
+    const limit = Math.min(500, Math.max(1, Number(searchParams.get('limit')) || 500));
+    const before = searchParams.get('before');
+    const q = (searchParams.get('q') || '').trim().slice(0, 80);
 
     const filter: Record<string, unknown> = { $and: [] };
 
@@ -152,13 +158,22 @@ async function handleGET(req: Request) {
       });
     }
 
+    if (before && !Number.isNaN(Date.parse(before))) {
+      (filter.$and as Record<string, unknown>[]).push({ updatedAt: { $lt: new Date(before) } });
+    }
+    if (q) {
+      (filter.$and as Record<string, unknown>[]).push({ title: { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' } });
+    }
+
     if ((filter.$and as Record<string, unknown>[]).length === 0) {
       (filter.$and as Record<string, unknown>[]).push({ _id: { $exists: true } });
     }
 
+    const LITE_FIELDS = { title: 1, status: 1, priority: 1, projectId: 1, project_id: 1, assigneeId: 1, assigneeIds: 1, assignee: 1, dueDate: 1, due_date: 1, startDate: 1, start_date: 1, endDate: 1, end_date: 1, createdAt: 1, updatedAt: 1, timeSpent: 1, subtasks: 1 };
     const tasks = await Task.collection
-      .find(filter)
-      .sort({ createdAt: -1, created_at: -1 })
+      .find(filter, { projection: lite ? LITE_FIELDS : { attachments: 0 } })
+      .sort(before ? { updatedAt: -1 } : { createdAt: -1, created_at: -1 })
+      .limit(limit)
       .toArray();
 
     const data = tasks.map((task) => {
@@ -207,6 +222,7 @@ async function handleGET(req: Request) {
         priority: normalizePriority(task.priority),
         subtaskTotalCount: subtasks.length,
         subtaskCompletedCount: subtasks.filter((s: { isCompleted?: boolean; completed?: boolean }) => Boolean(s.isCompleted || s.completed)).length,
+        ...(lite ? { subtasks: undefined } : {}),
       };
     });
 
