@@ -24,7 +24,8 @@ export default async function ProfilePage() {
   const data = await getProfile(userId);
   if (!data) notFound();
   const { me, work } = data;
-  const contractDays = me.contractEnds ? Math.ceil((Date.parse(me.contractEnds) - Date.now()) / 86_400_000) : null;
+  const now = new Date();
+  const contractDays = me.contractEnds ? Math.ceil((Date.parse(me.contractEnds) - now.getTime()) / 86_400_000) : null;
 
   return (
     <div className="page-wrapper">
