@@ -93,3 +93,10 @@ export type Analytics = {
   /** Team view, for company and workspace admins only. */
   team?: { people: PersonStats[]; byProject: { name: string; workspace: string; seconds: number; people: number }[]; seconds: number };
 };
+
+export type ProfileData = {
+  me: Person & { role: string; joined?: string; linkedin?: string; contractEnds?: string };
+  history: { title: string; from: string; to?: string; note?: string }[];
+  workspaces: { id: string; name: string; role: string }[];
+  work: { open: number; overdue: number; doneRecent: number; loggedWeek: number };
+};

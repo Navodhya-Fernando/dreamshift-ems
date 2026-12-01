@@ -1385,3 +1385,24 @@
     justify-content: flex-start;
   }
 }
+
+/* ---- Alignment pass: match the app's cards, type scale and spacing ---- */
+.admin-page { gap: 0; }
+.admin-page .card { background: var(--card); border: 1px solid var(--hair); border-radius: var(--r-xl, 16px); box-shadow: 0 1px 2px var(--shadow); backdrop-filter: none; }
+.admin-page .card-title { font-size: 14px; font-weight: 650; letter-spacing: -.01em; color: var(--ink); }
+.admin-page .card-subtitle { font-size: 12.5px; color: var(--ink3); margin-top: 2px; font-family: inherit; }
+.admin-page .admin-section-header { align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+.admin-page .admin-toolbar { padding: 12px; border-radius: 14px; gap: 10px; }
+.admin-page .admin-toolbar .input, .admin-page .admin-toolbar select { height: 34px; }
+.admin-page .admin-user-row { border-radius: 12px; padding: 10px 12px; }
+.admin-page .admin-user-row:hover { background: var(--well); }
+.admin-page .admin-user-name { font-weight: 600; font-size: 14px; }
+.admin-page .admin-user-meta { font-size: 12.5px; color: var(--ink3); }
+.admin-page .admin-mini-pill, .admin-page .admin-score-pill, .admin-page .admin-delta-pill, .admin-page .admin-stat-token { border-radius: 11px; font-size: 12px; font-weight: 600; padding: 2px 8px; }
+.admin-page .admin-empty-state { color: var(--ink3); text-align: center; padding: 24px 12px; }
+.admin-page .admin-field-label, .admin-page .admin-form-section-title { font-weight: 600; font-size: 13px; color: var(--ink); }
+.admin-page .admin-form-help { font-size: 12.5px; color: var(--ink3); }
+.admin-page .w-tools { margin-bottom: 12px; }
+.admin-page .w-tabs { margin-top: 4px; }
+.admin-modal { background: var(--sheet) !important; border-radius: 18px; }
+.admin-drawer-card { background: var(--sheet); }

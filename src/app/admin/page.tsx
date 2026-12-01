@@ -728,55 +728,25 @@ export default function AdminConsolePage() {
 
   return (
     <div className={`page-wrapper animate-in admin-page ${densityMode === 'compact' ? 'is-compact' : ''}`}>
-      <header className="admin-hero card">
-        <div className="admin-hero-copy">
-          <nav className="breadcrumb" style={{ marginBottom: 10 }}>
-            <span>DreamShift</span>
-            <ChevronRight size={13} />
-            <span className="breadcrumb-active">Admin Console</span>
-          </nav>
-          <h1 className="page-title" style={{ marginBottom: 10 }}>Manage team</h1>
-          <p className="admin-hero-subtitle">
-            Manage employee accounts, workspace memberships and reporting.
-          </p>
+      <div className="w-hd">
+        <div><h1>Team and administration</h1><p>Employee accounts, workspace memberships, roles and reporting.</p></div>
+        <div className="act">
+          <Link href="/admin/monitoring" className="btn">Operations</Link>
+          <Link href="/admin/roles" className="btn">Roles</Link>
+          <button className="btn btn-primary" type="button" onClick={startCreateUser}><Plus size={15} /> New user</button>
         </div>
-        <div className="admin-hero-actions"><Link href="/admin/monitoring" className="btn btn-secondary">Operations overview</Link><Link href="/admin/roles" className="btn btn-secondary">Roles & permissions</Link>
-          <div className="admin-toggle-group" role="group" aria-label="Time window">
-            {[0, 7, 30, 90].map((days) => (
-              <button
-                key={days}
-                type="button"
-                className={`btn btn-ghost admin-toggle ${windowDays === days ? 'is-active' : ''}`}
-                onClick={() => setWindowDays(days as 0 | 7 | 30 | 90)}
-              >
-                {days === 0 ? 'All' : `${days}d`}
-              </button>
-            ))}
-          </div>
-          <div className="admin-toggle-group" role="group" aria-label="Density">
-            <button
-              type="button"
-              className={`btn btn-ghost admin-toggle ${densityMode === 'expanded' ? 'is-active' : ''}`}
-              onClick={() => setDensityMode('expanded')}
-            >
-              Expanded
-            </button>
-            <button
-              type="button"
-              className={`btn btn-ghost admin-toggle ${densityMode === 'compact' ? 'is-active' : ''}`}
-              onClick={() => setDensityMode('compact')}
-            >
-              Compact
-            </button>
-          </div>
-          <button className="btn btn-secondary" type="button" onClick={refresh} disabled={isRefreshing}>
-            <RefreshCw size={14} /> Refresh
-          </button>
-          <button className="btn btn-primary" type="button" onClick={startCreateUser}>
-            <Plus size={14} /> New user
-          </button>
+      </div>
+      <div className="w-tools">
+        <div className="w-seg" role="group" aria-label="Time window">
+          {[0, 7, 30, 90].map((days) => (
+            <a key={days} href="#" role="button" className={windowDays === days ? 'on' : ''} aria-pressed={windowDays === days} onClick={(e) => { e.preventDefault(); setWindowDays(days as 0 | 7 | 30 | 90); }}>{days === 0 ? 'All time' : `${days} days`}</a>
+          ))}
         </div>
-      </header>
+        <div className="w-seg" role="group" aria-label="Density">
+          {(['expanded', 'compact'] as const).map((m) => <a key={m} href="#" role="button" className={densityMode === m ? 'on' : ''} aria-pressed={densityMode === m} onClick={(e) => { e.preventDefault(); setDensityMode(m); }}>{m === 'expanded' ? 'Comfortable' : 'Compact'}</a>)}
+        </div>
+        <button className="btn btn-ghost" type="button" onClick={refresh} disabled={isRefreshing} style={{ marginLeft: 'auto' }}><RefreshCw size={14} /> {isRefreshing ? 'Refreshing…' : 'Refresh'}</button>
+      </div>
 
       <DataStatusBanner
         loading={loading}
@@ -787,7 +757,7 @@ export default function AdminConsolePage() {
         onRefresh={refresh}
       />
 
-      <div className="project-view-switch" role="group" aria-label="Administration view" style={{margin:"12px 0 16px"}}>{(["people","workspaces","insights"] as const).map(v=><button key={v} className={`btn ${view===v?"btn-primary":"btn-ghost"}`} aria-pressed={view===v} onClick={()=>setView(v)}>{v==="people"?"People":v==="workspaces"?"Workspaces":"Legacy reports"}</button>)}</div>
+      <div className="w-tabs" role="tablist" aria-label="Administration view">{(["people","workspaces","insights"] as const).map(v=><button key={v} role="tab" aria-selected={view===v} onClick={()=>setView(v)}>{v==="people"?"People":v==="workspaces"?"Workspaces":"Reports"}</button>)}</div>
       {view==="insights"&&<><p className="text-muted text-sm" style={{marginBottom:12}}>Legacy indicators are heuristic estimates, not validated employee or health assessments.</p>
       <section className="admin-command-grid">
         <article className="card admin-command-card">

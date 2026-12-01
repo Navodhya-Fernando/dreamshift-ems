@@ -10,7 +10,9 @@ import { DEFAULT_PROJECT_TASK_STATUSES, normalizeProjectTaskStatuses } from '@/l
 import { isDoneStatus } from './metrics';
 import { anyIdForm, iso, loadPeople, oid, TASK_FIELDS, toTask } from './data';
 import { demoAnalytics, demoInbox, demoMyWork, demoTimesheet, isDemoMode } from './demo';
-import type { Analytics, InboxItem, MyProject, MyTask, MyWork, PersonStats, Timesheet } from './types';
+import type { Analytics, InboxItem, MyProject, MyTask, MyWork, PersonStats, ProfileData, Timesheet } from './types';
+import User from '@/models/User';
+import WorkspaceMember from '@/models/WorkspaceMember';
 
 type Doc = Record<string, unknown> & { _id: mongoose.Types.ObjectId };
 const DONE_WINDOW_DAYS = 14;
@@ -180,4 +182,36 @@ export async function getAnalytics(userId: string, days: number, withTeam: boole
     };
   }
   return result;
+}
+
+/** Your profile: identity, role history, workspaces and a summary of current work. */
+export async function getProfile(userId: string): Promise<ProfileData | null> {
+  const work = await getMyWork(userId);
+  const summary = { open: work.open.length, overdue: work.open.filter(t => t.dueDate && Date.parse(t.dueDate) < Date.now() && !t.status.startsWith('DONE')).length, doneRecent: work.done.length, loggedWeek: work.loggedThisWeek };
+  if (isDemoMode()) {
+    const me = work.me!;
+    return { me: { ...me, role: 'OWNER', joined: '2024-03-01T00:00:00.000Z', linkedin: 'https://www.linkedin.com/' }, work: summary,
+      history: [{ title: 'Founder', from: '2024-03-01T00:00:00.000Z' }],
+      workspaces: [['Career Services', 'OWNER'], ['Marketing & Content', 'EMPLOYEE'], ['Community Program', 'OWNER'], ['Data Platform', 'WORKSPACE_ADMIN']].map(([name, role], i) => ({ id: String(0x200 + i), name, role })) };
+  }
+  const uid = oid(userId);
+  if (!uid) return null;
+  await dbConnect();
+  const [u, rows] = await Promise.all([
+    User.collection.findOne({ _id: uid }, { projection: { name: 1, email: 1, image: 1, linkedinProfilePicUrl: 1, linkedinProfileUrl: 1, designation: 1, role: 1, dateJoined: 1, createdAt: 1, employmentHistory: 1, contractExpiry: 1 } }),
+    WorkspaceMember.collection.find({ userId: anyIdForm([userId]) }, { projection: { workspaceId: 1, role: 1 } }).toArray(),
+  ]);
+  if (!u) return null;
+  const ws = rows.length ? await Workspace.collection.find({ _id: { $in: rows.map(r => oid(r.workspaceId)).filter(Boolean) as mongoose.Types.ObjectId[] } }, { projection: { name: 1 } }).toArray() : [];
+  const wsName = new Map(ws.map(w => [String(w._id), String(w.name || 'Workspace')]));
+  type H = { title?: string; startedAt?: string | Date; endedAt?: string | Date; note?: string };
+  const raw = (Array.isArray(u.employmentHistory) ? u.employmentHistory : []) as H[];
+  const history = raw.filter(h => h.title && h.startedAt).map(h => ({ title: String(h.title), from: iso(h.startedAt) || '', to: iso(h.endedAt), note: h.note ? String(h.note) : undefined })).sort((a, b) => b.from.localeCompare(a.from));
+  const joined = iso(u.dateJoined || u.createdAt);
+  return {
+    me: { id: userId, name: String(u.name || u.email), email: String(u.email || ''), image: (u.linkedinProfilePicUrl || u.image || undefined) as string | undefined, title: u.designation ? String(u.designation) : undefined, role: String(u.role || 'EMPLOYEE'), joined, linkedin: u.linkedinProfileUrl ? String(u.linkedinProfileUrl) : undefined, contractEnds: iso(u.contractExpiry) },
+    history: history.length ? history : [{ title: String(u.designation || 'Team member'), from: joined || '' }],
+    workspaces: rows.map(r => ({ id: String(r.workspaceId), name: wsName.get(String(r.workspaceId)) || 'Workspace', role: String(r.role || 'EMPLOYEE') })).sort((a, b) => a.name.localeCompare(b.name)),
+    work: summary,
+  };
 }
