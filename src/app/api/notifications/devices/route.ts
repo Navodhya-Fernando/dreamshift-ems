@@ -4,13 +4,13 @@ import mongoose from 'mongoose';
 import {authOptions} from '@/lib/auth';
 import dbConnect from '@/lib/mongoose';
 import PushDevice from '@/models/PushDevice';
-import {deviceId,pushConfig,sendDevicePush} from '@/lib/devicePush';
+import {deviceId,pushProblem,pushConfig,sendDevicePush} from '@/lib/devicePush';
 import {validPushEndpoint,validPushKeys} from '@/lib/webPushCrypto';
 const fail=(error:string,status=400)=>NextResponse.json({success:false,error},{status});
 async function current(){const s=await getServerSession(authOptions);return s?.user?.id&&mongoose.isValidObjectId(s.user.id)?new mongoose.Types.ObjectId(s.user.id):null;}
 export async function GET(){
  const uid=await current();if(!uid)return fail('Unauthorized',401);
- try{await dbConnect();const devices=await PushDevice.find({userId:uid}).select('label createdAt lastDeliveredAt lastError').lean();return NextResponse.json({success:true,data:{publicKey:pushConfig()?.publicKey||null,devices}},{headers:{'Cache-Control':'no-store'}});}catch{return fail('Device settings unavailable',503);}
+ try{await dbConnect();const devices=await PushDevice.find({userId:uid}).select('label createdAt lastDeliveredAt lastError').lean();return NextResponse.json({success:true,data:{publicKey:pushConfig()?.publicKey||null,problem:pushProblem(),environment:process.env.VERCEL_ENV||'local',devices}},{headers:{'Cache-Control':'no-store'}});}catch{return fail('Device settings unavailable',503);}
 }
 export async function POST(req:Request){
  const uid=await current();if(!uid)return fail('Unauthorized',401);

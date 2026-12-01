@@ -10,6 +10,18 @@ export function pushConfig(){
  if(!privateKey||!subject||!/^mailto:[^\s@]+@[^\s@]+$/.test(subject))return null;
  try{return {privateKey,subject,publicKey:vapidAuthorization('https://fcm.googleapis.com',privateKey,subject).publicKey};}catch{return null;}
 }
+/** Why push is not available, without revealing any secret (shown on Settings → Device notifications). */
+export function pushProblem():string|null{
+ const key=process.env.EMS_VAPID_PRIVATE_KEY,subject=process.env.EMS_VAPID_SUBJECT;
+ if(!key&&!subject)return 'EMS_VAPID_PRIVATE_KEY and EMS_VAPID_SUBJECT are not set for this deployment.';
+ if(!key)return 'EMS_VAPID_PRIVATE_KEY is not set for this deployment.';
+ if(!subject)return 'EMS_VAPID_SUBJECT is not set for this deployment.';
+ if(/^["']|["']$/.test(key.trim())||/^["']|["']$/.test(subject.trim()))return 'Remove the quotation marks around the value in Vercel.';
+ if(key!==key.trim()||subject!==subject.trim())return 'Remove the spaces or line breaks before or after the value in Vercel.';
+ if(!/^mailto:[^\s@]+@[^\s@]+$/.test(subject))return 'EMS_VAPID_SUBJECT must look like mailto:you@dreamshift.net (with a real email address).';
+ if(!pushConfig())return 'EMS_VAPID_PRIVATE_KEY is not a valid key. Generate a new one with node scripts/generate-vapid.mjs.';
+ return null;
+}
 export async function sendDevicePush(endpoint:string,keys:PushKeys,tag:string,test=false){
  const config=pushConfig();if(!config||!validPushEndpoint(endpoint)||!validPushKeys(keys))throw Error('Push configuration or device unavailable.');
  const payload=Buffer.from(JSON.stringify({title:'DreamShift EMS',body:test?'Your device notifications are working.':'You have a new work update. Open EMS to view it.',tag,path:'/notifications'}));
