@@ -22,10 +22,13 @@ export function pushProblem():string|null{
  if(!pushConfig())return 'EMS_VAPID_PRIVATE_KEY is not a valid key. Generate a new one with node scripts/generate-vapid.mjs.';
  return null;
 }
+/** The push service's own answer for the last request (status and a short reason), for diagnosing test failures. */
+export let lastPushReply:{status:number;reason:string}|null=null;
 export async function sendDevicePush(endpoint:string,keys:PushKeys,tag:string,test=false){
  const config=pushConfig();if(!config||!validPushEndpoint(endpoint)||!validPushKeys(keys))throw Error('Push configuration or device unavailable.');
  const payload=Buffer.from(JSON.stringify({title:'DreamShift EMS',body:test?'Your device notifications are working.':'You have a new work update. Open EMS to view it.',tag,path:'/notifications'}));
  const r=await fetch(endpoint,{method:'POST',redirect:'error',headers:{Authorization:vapidAuthorization(endpoint,config.privateKey,config.subject).authorization,'Content-Encoding':'aes128gcm','Content-Type':'application/octet-stream',TTL:'3600',Urgency:'normal'},body:new Uint8Array(encryptPush(payload,keys)),signal:AbortSignal.timeout(10000)});
+ lastPushReply={status:r.status,reason:r.ok?'':(await r.text().catch(()=>'')).replace(/\s+/g,' ').slice(0,200)};
  return r.status;
 }
 export async function dispatchDevice(id:string){

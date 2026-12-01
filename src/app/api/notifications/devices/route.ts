@@ -4,7 +4,7 @@ import mongoose from 'mongoose';
 import {authOptions} from '@/lib/auth';
 import dbConnect from '@/lib/mongoose';
 import PushDevice from '@/models/PushDevice';
-import {deviceId,pushProblem,pushConfig,sendDevicePush} from '@/lib/devicePush';
+import {deviceId,lastPushReply,pushProblem,pushConfig,sendDevicePush} from '@/lib/devicePush';
 import {validPushEndpoint,validPushKeys} from '@/lib/webPushCrypto';
 const fail=(error:string,status=400)=>NextResponse.json({success:false,error},{status});
 async function current(){const s=await getServerSession(authOptions);return s?.user?.id&&mongoose.isValidObjectId(s.user.id)?new mongoose.Types.ObjectId(s.user.id):null;}
@@ -35,7 +35,8 @@ export async function POST(req:Request){
   if(!device)return fail('Enable notifications or wait one minute before another test.',429);
   const status=await sendDevicePush(device.endpoint,device.keys,'ems-test',true);
   if(status===410||status===404){await PushDevice.deleteOne({_id:id,userId:uid});return fail('Subscription expired; enable notifications again.',409);}
-  if(status<200||status>=300)return fail('Push provider rejected the test.',503);
+  if(status===401||status===403){await PushDevice.deleteOne({_id:id,userId:uid});return fail('This device was set up with a different key. Press "Turn on notifications" again to reconnect it, then send another test.',409);}
+  if(status<200||status>=300)return fail(`The push service refused the test (${status}${lastPushReply?.reason?`: ${lastPushReply.reason}`:''}).`,502);
   return NextResponse.json({success:true});
  }
  return fail('Unknown device action');

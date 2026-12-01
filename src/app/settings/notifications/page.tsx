@@ -14,7 +14,11 @@ export default function DeviceNotifications(){
   if(name==='enable'){const permission=await Notification.requestPermission();if(permission!=='granted')throw Error('Notification permission was not granted. Check browser settings.');}
   const reg=await navigator.serviceWorker.getRegistration('/');if(!reg?.active)throw Error('Reload EMS to finish installing the service worker.');
   let sub=await reg.pushManager.getSubscription();
-  if(name==='enable'){if(!key)throw Error('Push is not configured.');if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:decode(key)});await call({action:name,subscription:sub.toJSON(),label:navigator.platform||'Browser'});setMessage('Device notifications enabled. Send a test to check delivery.');}
+  if(name==='enable'){if(!key)throw Error('Push is not configured.');
+   // A subscription made with an older server key is refused by the push service: replace it.
+   const want=decode(key);const have=sub?.options?.applicationServerKey?new Uint8Array(sub.options.applicationServerKey):null;
+   if(sub&&(!have||have.length!==want.length||have.some((b,i)=>b!==want[i]))){await sub.unsubscribe().catch(()=>{});sub=null;}
+   if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:want});await call({action:name,subscription:sub.toJSON(),label:navigator.platform||'Browser'});setMessage('Device notifications enabled. Send a test to check delivery.');}
   else if(name==='disable'){if(sub){await call({action:name,endpoint:sub.endpoint});await sub.unsubscribe();}setMessage('Device notifications disabled.');}
   else if(name==='test'){if(!sub)throw Error('Enable notifications first.');await call({action:name,endpoint:sub.endpoint});setMessage('Test accepted by the push service. Check your device notification centre.');}
   await refresh();
