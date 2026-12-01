@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   title: "DreamShift EMS",
   description: "Projects, time and team in one place",
   manifest: "/manifest.webmanifest",
-  icons: { apple: [{ url: "/app-icons/180", sizes: "180x180", type: "image/png" }], icon: [{ url: "/app-icons/192", sizes: "192x192", type: "image/png" }] },
+  icons: { apple: [{ url: "/app-icons/180.png", sizes: "180x180", type: "image/png" }], icon: [{ url: "/favicon.ico", sizes: "any" }, { url: "/app-icons/192.png", sizes: "192x192", type: "image/png" }] },
   appleWebApp: { capable: true, title: "DreamShift EMS", statusBarStyle: "default" },
 };
 

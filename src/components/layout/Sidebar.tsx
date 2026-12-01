@@ -123,16 +123,6 @@ export default function Sidebar({ onNavigate, unread }: { onNavigate?: () => voi
 }
 
 export function Logo({ size = 32 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 40 40" role="img" aria-label="DreamShift" style={{ flex: 'none' }}>
-      <defs>
-        <linearGradient id="ds-logo-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#4aa3ff" /><stop offset="1" stopColor="#0050c8" /></linearGradient>
-        <linearGradient id="ds-logo-h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".45" /><stop offset=".5" stopColor="#fff" stopOpacity="0" /></linearGradient>
-      </defs>
-      <rect width="40" height="40" rx="10" fill="url(#ds-logo-g)" />
-      <rect width="40" height="40" rx="10" fill="url(#ds-logo-h)" />
-      <path d="M12.5 11h8a9 9 0 0 1 0 18h-8z" fill="none" stroke="#fff" strokeWidth="3.2" strokeLinejoin="round" />
-      <circle cx="28.5" cy="11.5" r="2.6" fill="#fff" />
-    </svg>
-  );
+  // eslint-disable-next-line @next/next/no-img-element -- tiny static brand mark, no optimisation needed
+  return <img src="/brand/logo-128.png" srcSet="/brand/logo-128.png 1x, /brand/logo-256.png 2x" width={size} height={size} alt="DreamShift" style={{ flex: 'none', borderRadius: '50%', display: 'block' }} />;
 }

@@ -5,7 +5,7 @@
  * - Your data is cached only on this device and is cleared when you sign out.
  * Changes made offline are queued by the page (see src/lib/offline.ts), not here.
  */
-const STATIC = 'ems-static-v3';
+const STATIC = 'ems-static-v4';
 const PAGES = 'ems-pages-v3';
 const DATA = 'ems-data-v3';
 const KEEP = [STATIC, PAGES, DATA];
@@ -89,7 +89,8 @@ self.addEventListener('push', event => {
   event.waitUntil(self.registration.showNotification('DreamShift EMS', {
     body: typeof data.body === 'string' ? data.body : 'You have a new work update.',
     tag: typeof data.tag === 'string' ? data.tag : 'ems-update',
-    icon: '/app-icons/192',
+    icon: '/app-icons/192.png',
+    badge: '/app-icons/192.png',
     data: { path: typeof data.path === 'string' && data.path.startsWith('/') ? data.path : '/notifications' },
   }));
 });
