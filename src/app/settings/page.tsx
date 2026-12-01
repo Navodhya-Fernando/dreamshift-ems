@@ -2,11 +2,11 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ChevronRight, Shield, User, Calendar, Link as LinkIcon, Bell, Palette, KeyRound, Save } from 'lucide-react';
-import DataStatusBanner from '@/components/ui/DataStatusBanner';
+import Icon from '@/components/ui/Icon';
+import IdleSettingsButton from '@/components/time/IdleSettingsButton';
+import { applyTheme } from '@/components/theme/theme';
 import { useCachedApi } from '@/lib/useCachedApi';
 import { toastError, toastSuccess } from '@/lib/toast';
-import './settings.css';
 
 type SettingsPayload = {
   user: {
@@ -118,157 +118,81 @@ export default function SettingsPage() {
     }
   };
 
+  const Toggle = ({ k, label, hint }: { k: keyof typeof notificationsForm; label: string; hint: string }) => (
+    <label className="w-switch"><input type="checkbox" checked={Boolean(notificationsForm[k])} onChange={(e) => setNotificationsForm((prev) => ({ ...prev, [k]: e.target.checked }))} /><span>{label}<small className="text-muted">{hint}</small></span></label>
+  );
   return (
-    <div className="page-wrapper animate-in settings-page">
-      <nav className="breadcrumb" style={{ marginBottom: 14 }}>
-        <span>DreamShift</span>
-        <ChevronRight size={13} />
-        <span className="breadcrumb-active">Settings</span>
-      </nav>
-
-      <div className="card settings-header">
-        <div>
-          <h1>Account Settings</h1>
-          <p>Update account security, communication preferences, and profile links.</p>
-        </div>
-        <span className="badge">Self service</span>
+    <div className="page-wrapper">
+      <div className="w-hd">
+        <div><h1>Settings</h1><p>{data?.user.name || 'Your account'} · {data?.user.designation || String(data?.user.role || 'EMPLOYEE').replace('_', ' ').toLowerCase()}</p></div>
+        <div className="act"><Link href="/profile" className="btn"><Icon name="user" size={16} />View profile</Link></div>
       </div>
+      {error && <div className="w-err" role="alert" style={{ marginBottom: 14 }}>{error} <button type="button" className="btn btn-ghost" onClick={refresh}>Retry</button></div>}
 
-      <DataStatusBanner
-        loading={loading}
-        error={error}
-        lastUpdated={lastUpdated}
-        isRefreshing={isRefreshing}
-        onRetry={refresh}
-        onRefresh={refresh}
-      />
-
-      <div className="settings-grid">
-        <section className="card settings-card">
-          <div className="settings-card-title"><User size={15} /> Profile & Contact</div>
-          <div className="settings-row"><span>Name</span><strong>{data?.user.name || '—'}</strong></div>
-          <label className="settings-field">
-            <span>Email address</span>
-            <input className="input" value={contactForm.email} onChange={(e) => setContactForm((prev) => ({ ...prev, email: e.target.value }))} />
-          </label>
-          <label className="settings-field">
-            <span>LinkedIn profile URL</span>
-            <input className="input" value={contactForm.linkedinProfileUrl} onChange={(e) => setContactForm((prev) => ({ ...prev, linkedinProfileUrl: e.target.value }))} placeholder="https://www.linkedin.com/in/username" />
-          </label>
-          <label className="settings-field">
-            <span>LinkedIn profile image URL</span>
-            <input className="input" value={contactForm.linkedinProfilePicUrl} onChange={(e) => setContactForm((prev) => ({ ...prev, linkedinProfilePicUrl: e.target.value }))} placeholder="https://media.licdn.com/..." />
-          </label>
-          <div className="settings-actions-inline">
-            <button className="btn btn-primary" disabled={saving !== 'none'} onClick={() => patchSettings(contactForm, 'contact')}>
-              <Save size={13} /> {saving === 'contact' ? 'Saving...' : 'Save Contact'}
-            </button>
-          </div>
-        </section>
-
-        <section className="card settings-card">
-          <div className="settings-card-title"><Bell size={15} /> Notification Preferences</div>
-          {[
-            ['emailNotifications', 'Email notifications'],
-            ['taskReminders', 'Task reminders'],
-            ['deadlineAlerts', 'Deadline alerts'],
-            ['weeklyDigest', 'Weekly digest'],
-            ['messageNotifications', 'Message notifications'],
-          ].map(([key, label]) => (
-            <label key={key} className="settings-toggle-row">
-              <span>{label}</span>
-              <input
-                type="checkbox"
-                checked={Boolean(notificationsForm[key as keyof typeof notificationsForm])}
-                onChange={(e) => setNotificationsForm((prev) => ({ ...prev, [key]: e.target.checked }))}
-              />
-            </label>
-          ))}
-          <div className="settings-actions-inline">
-            <button className="btn btn-primary" disabled={saving !== 'none'} onClick={() => patchSettings({ notificationPreferences: notificationsForm }, 'notifications')}>
-              <Save size={13} /> {saving === 'notifications' ? 'Saving...' : 'Save Notifications'}
-            </button>
-          </div>
-          <label className="settings-field" style={{ marginTop: 10 }}>
-            <span>Daily task summary time</span>
-            <input
-              className="input"
-              type="time"
-              value={notificationsForm.dailySummaryTime}
-              onChange={(e) => setNotificationsForm((prev) => ({ ...prev, dailySummaryTime: e.target.value }))}
-            />
-          </label>
-          <div className="text-xs text-muted" style={{ marginTop: 8 }}>
-            Sent in {notificationsForm.dailySummaryTimezone || 'Asia/Kolkata'} every morning when you have assigned tasks.
-          </div>
-        </section>
-
-        <section className="card settings-card">
-          <div className="settings-card-title"><Palette size={15} /> Appearance</div>
-          <label className="settings-field">
-            <span>Theme</span>
-            <select className="input" value={appearanceForm.theme} onChange={(e) => setAppearanceForm((prev) => ({ ...prev, theme: e.target.value as 'SYSTEM' | 'LIGHT' | 'DARK' }))}>
-              <option value="SYSTEM">System</option>
-              <option value="LIGHT">Light</option>
-              <option value="DARK">Dark</option>
-            </select>
-          </label>
-          <label className="settings-field">
-            <span>Density</span>
-            <select className="input" value={appearanceForm.density} onChange={(e) => setAppearanceForm((prev) => ({ ...prev, density: e.target.value as 'COMFORTABLE' | 'COMPACT' }))}>
-              <option value="COMFORTABLE">Comfortable</option>
-              <option value="COMPACT">Compact</option>
-            </select>
-          </label>
-          <label className="settings-toggle-row">
-            <span>Reduce motion effects</span>
-            <input type="checkbox" checked={appearanceForm.reduceMotion} onChange={(e) => setAppearanceForm((prev) => ({ ...prev, reduceMotion: e.target.checked }))} />
-          </label>
-          <div className="settings-actions-inline">
-            <button className="btn btn-primary" disabled={saving !== 'none'} onClick={() => patchSettings({ appearancePreferences: appearanceForm }, 'appearance')}>
-              <Save size={13} /> {saving === 'appearance' ? 'Saving...' : 'Save Appearance'}
-            </button>
-          </div>
-        </section>
-
-        <section className="card settings-card">
-          <div className="settings-card-title"><KeyRound size={15} /> Security</div>
-          <label className="settings-field">
-            <span>Current password</span>
-            <input className="input" type="password" value={passwordForm.currentPassword} onChange={(e) => setPasswordForm((prev) => ({ ...prev, currentPassword: e.target.value }))} />
-          </label>
-          <label className="settings-field">
-            <span>New password</span>
-            <input className="input" type="password" value={passwordForm.newPassword} onChange={(e) => setPasswordForm((prev) => ({ ...prev, newPassword: e.target.value }))} />
-          </label>
-          <label className="settings-field">
-            <span>Confirm new password</span>
-            <input className="input" type="password" value={passwordForm.confirmPassword} onChange={(e) => setPasswordForm((prev) => ({ ...prev, confirmPassword: e.target.value }))} />
-          </label>
-          <div className="settings-actions-inline">
-            <button
-              className="btn btn-primary"
-              disabled={saving !== 'none'}
-              onClick={() => patchSettings(passwordForm, 'password')}
-            >
-              <Save size={13} /> {saving === 'password' ? 'Updating...' : 'Change Password'}
-            </button>
-          </div>
-        </section>
-      </div>
-
-      <section className="card settings-admin-note">
-        <div className="settings-card-title"><Shield size={15} /> Employment Data</div>
-        <p>
-          Employment records like role history and join date remain managed by workspace admins and owners.
-        </p>
-        <div className="settings-actions">
-          <Link href="/settings/notifications" className="btn btn-secondary">Device notifications</Link><Link href="/settings/install" className="btn btn-secondary">Install EMS</Link><Link href="/settings/google-calendar" className="btn btn-secondary">Google Calendar</Link><Link href="/settings/google-tasks" className="btn btn-secondary">Google Tasks</Link>
-          <Link href="/profile" className="btn btn-secondary"><Calendar size={13} /> View Profile</Link>
-          <Link href={data?.user.linkedinProfileUrl || '#'} className="btn btn-ghost" target="_blank" rel="noreferrer"><LinkIcon size={13} /> LinkedIn</Link>
-          <div className="settings-role-pill">{data?.user.designation || String(data?.user.role || 'EMPLOYEE').replace('_', ' ')}</div>
-        </div>
+      <section className="w-card w-sec" style={{ marginTop: 0 }}>
+        <div className="w-ch"><h2>Notifications and devices</h2></div>
+        {([
+          ['/settings/notifications', 'bell', 'Device notifications', 'Get alerts on this computer or phone, even when EMS is closed'],
+          ['/settings/google-calendar', 'calendar', 'Google Calendar', 'Show your calendar in EMS and send deadlines and meetings to Google'],
+          ['/settings/google-tasks', 'tasks', 'Google Tasks', 'Mirror your EMS tasks into Google Tasks'],
+          ['/settings/install', 'download', 'Install the app', 'Add EMS to your dock, desktop or home screen'],
+        ] as const).map(([href, icon, title, text]) => (
+          <Link key={href} href={href} className="w-row"><span className="w-ib"><Icon name={icon} size={16} /></span><span className="t"><b>{title}</b><small>{text}</small></span><Icon name="right" size={16} /></Link>
+        ))}
+        <div className="w-row"><span className="w-ib"><Icon name="timer" size={16} /></span><span className="t"><b>Away detection</b><small>Ask about time away while the timer runs</small></span><IdleSettingsButton label="Set up" /></div>
       </section>
+
+      <div className="w-split w-sec">
+        <section className="w-card p w-form">
+          <h2>Email and reminders</h2>
+          <Toggle k="emailNotifications" label="Email notifications" hint="Assignments and mentions by email" />
+          <Toggle k="taskReminders" label="Task reminders" hint="A reminder before tasks are due" />
+          <Toggle k="deadlineAlerts" label="Deadline alerts" hint="When a task becomes due or overdue" />
+          <Toggle k="messageNotifications" label="Message notifications" hint="New direct and group messages" />
+          <Toggle k="weeklyDigest" label="Weekly digest" hint="A Monday summary of your week" />
+          <label className="f" htmlFor="st-daily">Daily summary time</label>
+          <input id="st-daily" className="input" type="time" value={notificationsForm.dailySummaryTime} onChange={(e) => setNotificationsForm((prev) => ({ ...prev, dailySummaryTime: e.target.value }))} />
+          <p className="w-hint">Sent each morning in {notificationsForm.dailySummaryTimezone || 'Asia/Colombo'} time when you have open tasks.</p>
+          <div className="ftr" style={{ marginTop: 14 }}><button className="btn btn-primary" disabled={saving !== 'none'} onClick={() => patchSettings({ notificationPreferences: notificationsForm }, 'notifications')}>{saving === 'notifications' ? 'Saving…' : 'Save'}</button></div>
+        </section>
+
+        <section className="w-card p w-form">
+          <h2>Profile and contact</h2>
+          <label className="f" htmlFor="st-email">Email address</label>
+          <input id="st-email" className="input" type="email" value={contactForm.email} onChange={(e) => setContactForm((prev) => ({ ...prev, email: e.target.value }))} />
+          <label className="f" htmlFor="st-li">LinkedIn profile URL</label>
+          <input id="st-li" className="input" value={contactForm.linkedinProfileUrl} onChange={(e) => setContactForm((prev) => ({ ...prev, linkedinProfileUrl: e.target.value }))} placeholder="https://www.linkedin.com/in/…" />
+          <label className="f" htmlFor="st-pic">Profile photo URL</label>
+          <input id="st-pic" className="input" value={contactForm.linkedinProfilePicUrl} onChange={(e) => setContactForm((prev) => ({ ...prev, linkedinProfilePicUrl: e.target.value }))} placeholder="https://…" />
+          <div className="ftr" style={{ marginTop: 14 }}><button className="btn btn-primary" disabled={saving !== 'none'} onClick={() => patchSettings(contactForm, 'contact')}>{saving === 'contact' ? 'Saving…' : 'Save'}</button></div>
+        </section>
+
+        <section className="w-card p w-form">
+          <h2>Appearance</h2>
+          <label className="f" htmlFor="st-theme">Theme</label>
+          <select id="st-theme" className="input" value={appearanceForm.theme} onChange={(e) => { const v = e.target.value as 'SYSTEM' | 'LIGHT' | 'DARK'; setAppearanceForm((prev) => ({ ...prev, theme: v })); applyTheme(v === 'SYSTEM' ? 'auto' : v === 'LIGHT' ? 'light' : 'dark'); }}>
+            <option value="SYSTEM">Match my computer</option><option value="LIGHT">Light</option><option value="DARK">Dark</option>
+          </select>
+          <label className="f" htmlFor="st-density">Density</label>
+          <select id="st-density" className="input" value={appearanceForm.density} onChange={(e) => setAppearanceForm((prev) => ({ ...prev, density: e.target.value as 'COMFORTABLE' | 'COMPACT' }))}>
+            <option value="COMFORTABLE">Comfortable</option><option value="COMPACT">Compact</option>
+          </select>
+          <label className="w-switch"><input type="checkbox" checked={appearanceForm.reduceMotion} onChange={(e) => setAppearanceForm((prev) => ({ ...prev, reduceMotion: e.target.checked }))} /><span>Reduce motion<small className="text-muted">Fewer animations and transitions</small></span></label>
+          <div className="ftr" style={{ marginTop: 14 }}><button className="btn btn-primary" disabled={saving !== 'none'} onClick={() => patchSettings({ appearancePreferences: appearanceForm }, 'appearance')}>{saving === 'appearance' ? 'Saving…' : 'Save'}</button></div>
+        </section>
+
+        <section className="w-card p w-form">
+          <h2>Password</h2>
+          <label className="f" htmlFor="st-cur">Current password</label>
+          <input id="st-cur" className="input" type="password" autoComplete="current-password" value={passwordForm.currentPassword} onChange={(e) => setPasswordForm((prev) => ({ ...prev, currentPassword: e.target.value }))} />
+          <label className="f" htmlFor="st-new">New password</label>
+          <input id="st-new" className="input" type="password" autoComplete="new-password" value={passwordForm.newPassword} onChange={(e) => setPasswordForm((prev) => ({ ...prev, newPassword: e.target.value }))} />
+          <label className="f" htmlFor="st-conf">Confirm new password</label>
+          <input id="st-conf" className="input" type="password" autoComplete="new-password" value={passwordForm.confirmPassword} onChange={(e) => setPasswordForm((prev) => ({ ...prev, confirmPassword: e.target.value }))} />
+          <div className="ftr" style={{ marginTop: 14 }}><button className="btn btn-primary" disabled={saving !== 'none' || !passwordForm.newPassword} onClick={() => patchSettings(passwordForm, 'password')}>{saving === 'password' ? 'Updating…' : 'Change password'}</button></div>
+        </section>
+      </div>
+      <p className="text-muted w-sec" style={{ fontSize: 12.5 }}>Your role, join date and employment details are managed by an administrator.{loading ? ' Loading…' : ''}{isRefreshing ? ' Refreshing…' : ''}{lastUpdated ? '' : ''}</p>
     </div>
   );
 }

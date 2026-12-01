@@ -1,6 +1,7 @@
 "use client";
 import {useState,useEffect} from 'react';
 import Link from 'next/link';
+import Icon from '@/components/ui/Icon';
 type Device={_id:string;label:string;createdAt:string;lastError?:string};
 function decode(value:string){return Uint8Array.from(atob(value.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(value.length/4)*4,'=')),c=>c.charCodeAt(0));}
 export default function DeviceNotifications(){
@@ -18,5 +19,32 @@ export default function DeviceNotifications(){
   else if(name==='test'){if(!sub)throw Error('Enable notifications first.');await call({action:name,endpoint:sub.endpoint});setMessage('Test accepted by the push service. Check your device notification centre.');}
   await refresh();
  }catch(e){setMessage(e instanceof Error?e.message:'Request failed');}finally{setBusy(false);}}
- return <div className="page-wrapper" style={{maxWidth:760}}><Link href="/settings" className="btn btn-ghost">← Settings</Link><h1 className="page-title" style={{margin:'14px 0'}}>Device notifications</h1><section className="card" style={{padding:20,display:'grid',gap:14}}><h2 className="section-title">This device</h2><p className="text-muted">Receive work alerts on your computer or phone. Alerts show generic text for privacy; open EMS to see the details.</p>{loading?<p>Loading…</p>:!supported?<p>Device push is not available in this browser. On iPhone or iPad, install EMS to the Home Screen first and open it there.</p>:!key?<p>Device notifications are not configured. Contact your administrator.</p>:<div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button className="btn btn-primary" disabled={busy} onClick={()=>void action(enabled?'disable':'enable')}>{enabled?'Disable on this device':'Enable notifications'}</button>{enabled&&<button className="btn btn-secondary" disabled={busy} onClick={()=>void action('test')}>Send test notification</button>}</div>}{message&&<p role="status">{message}</p>}<h2 className="section-title">Registered devices</h2>{devices.length===0?<p className="text-muted">No registered devices.</p>:devices.map(d=><div key={d._id} style={{display:'flex',gap:12,justifyContent:'space-between',alignItems:'center',borderTop:'1px solid var(--border)',paddingTop:12}}><div><strong>{d.label}</strong><p className="text-muted text-sm">Enabled {new Date(d.createdAt).toLocaleDateString()}</p>{d.lastError&&<p className="text-sm">{d.lastError}</p>}</div><button className="btn btn-ghost" disabled={busy} onClick={()=>void action('remove',d._id)}>Remove</button></div>)}<p className="text-muted text-sm">Delivery depends on OS permissions, browser support and network availability. Push does not replace the EMS notification inbox.</p></section></div>;
+ const ios=typeof navigator!=='undefined'&&/iPad|iPhone|iPod/.test(navigator.userAgent);
+ return <div className="page-wrapper" style={{maxWidth:860}}>
+  <Link href="/settings" className="w-crumb"><Icon name="left" size={16}/>Settings</Link>
+  <div className="w-hd"><div><h1>Device notifications</h1><p>Alerts on this computer or phone, even when EMS is closed.</p></div></div>
+  <section className="w-card p w-form">
+   <div style={{display:'flex',alignItems:'center',gap:12,flexWrap:'wrap'}}>
+    <span className="w-ib" data-type={enabled?'assignment':'system'} style={{width:40,height:40}}><Icon name="bell" size={20}/></span>
+    <div style={{flex:1,minWidth:200}}><b style={{fontSize:15}}>{loading?'Checking this device…':enabled?'On for this device':'Off for this device'}</b><div className="text-muted" style={{fontSize:13}}>{enabled?'You will get alerts for assignments, mentions, deadlines and messages.':'Turn on to get alerts when EMS is not open.'}</div></div>
+    {!loading&&supported&&key&&<div style={{display:'flex',gap:8}}><button className={enabled?'btn':'btn btn-primary'} disabled={busy} onClick={()=>void action(enabled?'disable':'enable')}>{enabled?'Turn off':'Turn on notifications'}</button>{enabled&&<button className="btn" disabled={busy} onClick={()=>void action('test')}>Send a test</button>}</div>}
+   </div>
+   {!loading&&!supported&&<p className="w-hint">{ios?'On iPhone and iPad: open EMS in Safari, tap Share → Add to Home Screen, then open EMS from the Home Screen and come back here.':'This browser cannot receive push notifications. Use Chrome, Edge, Firefox or Safari.'}</p>}
+   {!loading&&supported&&!key&&<p className="w-hint">Push notifications are not configured on the server yet. Ask an administrator to add the VAPID keys.</p>}
+   {message&&<div className="w-hint" role="status">{message}</div>}
+  </section>
+  <section className="w-card w-sec">
+   <div className="w-ch"><h2>How it works</h2></div>
+   <ol className="w-steps" style={{padding:16}}>
+    <li><b>Turn it on once per device</b><span className="text-muted">Press “Turn on notifications” and choose Allow when the browser asks. Do this on each computer or phone you use.</span></li>
+    <li><b>EMS sends alerts for your work</b><span className="text-muted">New assignments, @mentions, tasks due today or overdue, and new messages. For privacy, the alert shows a short summary; open it to see the details.</span></li>
+    <li><b>The device needs to be online</b><span className="text-muted">Alerts arrive even when EMS is closed, as long as the browser can run in the background. Everything is also kept in your Inbox.</span></li>
+    <li><b>Choose what you get</b><span className="text-muted">Email and reminder options are in <Link href="/settings" style={{textDecoration:'underline'}}>Settings</Link>. To stop alerts, turn them off here or remove the device below.</span></li>
+   </ol>
+  </section>
+  <section className="w-card w-sec">
+   <div className="w-ch"><h2>Your devices</h2><span className="w-due">{devices.length}</span></div>
+   {devices.length===0?<div className="w-empty">No devices yet.</div>:devices.map(d=><div key={d._id} className="w-row"><span className="w-ib"><Icon name="online" size={15}/></span><span className="t"><b>{d.label}</b><small>Added {new Date(d.createdAt).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}{d.lastError?` · ${d.lastError}`:''}</small></span><button className="btn btn-ghost" disabled={busy} onClick={()=>void action('remove',d._id)}>Remove</button></div>)}
+  </section>
+ </div>;
 }

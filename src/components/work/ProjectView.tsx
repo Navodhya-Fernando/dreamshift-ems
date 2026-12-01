@@ -18,7 +18,7 @@ const VIEWS: { key: View; label: string; icon: 'board' | 'list' | 'timeline' | '
   { key: 'workload', label: 'Workload', icon: 'workload' }, { key: 'discussion', label: 'Discussion', icon: 'discussion' },
 ];
 const STATUS_COLOR: Record<string, string> = { TODO: 'var(--gray)', IN_PROGRESS: 'var(--acc)', IN_REVIEW: 'var(--purple)', BLOCKED: 'var(--red)', DONE: 'var(--green)' };
-const colorOf = (status: string) => STATUS_COLOR[status] || 'var(--orange)';
+export const colorOf = (status: string) => STATUS_COLOR[status] || 'var(--orange)';
 const PRIORITY_RANK = { URGENT: 0, HIGH: 1, MEDIUM: 2, LOW: 3 } as const;
 
 export default function ProjectView({ data }: { data: ProjectDetail }) {
@@ -127,7 +127,7 @@ export default function ProjectView({ data }: { data: ProjectDetail }) {
 }
 
 /* ---------- Board ---------- */
-function Board({ tasks, statuses, people, onOpen, onMove, onAdd }: { tasks: TaskItem[]; statuses: StatusOption[]; people: Map<string, Person>; onOpen: (id: string) => void; onMove: (id: string, status: string) => void; onAdd: (title: string, status: string) => Promise<void> }) {
+export function Board({ tasks, statuses, people, onOpen, onMove, onAdd, subtitle }: { tasks: TaskItem[]; statuses: StatusOption[]; people: Map<string, Person>; onOpen: (id: string) => void; onMove: (id: string, status: string) => void; onAdd?: (title: string, status: string) => Promise<void>; subtitle?: (t: TaskItem) => string }) {
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
   return (
@@ -145,6 +145,7 @@ function Board({ tasks, statuses, people, onOpen, onMove, onAdd }: { tasks: Task
                 onDragStart={e => { setDrag(t.id); e.dataTransfer.effectAllowed = 'move'; }} onDragEnd={() => { setDrag(null); setOver(null); }}
                 onClick={() => onOpen(t.id)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(t.id); } }}>
                 <div className="tt">{t.title}</div>
+                {subtitle && <div className="w-due" style={{ marginTop: -4 }}>{subtitle(t)}</div>}
                 {(t.priority !== 'MEDIUM' || t.subtaskTotal > 0 || t.timeSpent > 0) && (
                   <div className="mt">
                     {t.priority !== 'MEDIUM' && <PriorityFlag priority={t.priority} />}
@@ -155,7 +156,7 @@ function Board({ tasks, statuses, people, onOpen, onMove, onAdd }: { tasks: Task
                 <div className="ft"><Due date={t.dueDate} status={t.status} /><People ids={t.assigneeIds} people={people} max={3} /></div>
               </article>
             ))}
-            <QuickAdd placeholder={`Add to ${s.label}`} onAdd={title => onAdd(title, s.key)} />
+            {onAdd && <QuickAdd placeholder={`Add to ${s.label}`} onAdd={title => onAdd(title, s.key)} />}
           </section>
         );
       })}

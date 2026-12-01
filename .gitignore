@@ -37,8 +37,6 @@ yarn-error.log*
 AGENTS.md
 CLAUDE.md
 
-# legacy streamlit secrets
-legacy/.streamlit/secrets.toml
 
 # python cache
 __pycache__/

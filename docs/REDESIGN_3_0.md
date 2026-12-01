@@ -8,8 +8,8 @@ EMS 3.0 rebuilds the app as a project-management and time-tracking system (Click
 |---|---|---|
 | 0. Foundations | Design tokens, light/dark/auto theme, glass app shell (sidebar, top-bar timer, ⌘K palette, inbox count, offline indicator), loading skeletons, performance fixes, data-normalisation script | **Done** |
 | 1. Work | Workspace → Project → Task hierarchy; Board, List, Timeline, Workload and Discussion views; task side panel; custom statuses; server-rendered data | **Done** |
-| 2. Time | Timer, weekly timesheet, approvals, idle detection | |
-| 3. Offline & notifications | Offline queue for changes, inbox redesign, push rules, quiet hours | |
+| 2. Time | Timer, weekly timesheet, manual entries, away detection (approvals later) | **Done** |
+| 3. Offline & notifications | Offline reading and change queue, inbox redesign, device notifications page | **Done** |
 | 4. Integrations | Google Calendar (webhooks), Meet, Drive, Gmail, Tasks; then Notion, Jira, Slack, GitHub; ClickUp and Clockify importers | |
 | 5. Analytics | Daily time roll-ups, team dashboards, utilisation, on-time delivery | |
 | 6. Planning | Workload view, Gantt dependencies, automations | |
@@ -53,6 +53,16 @@ Filters (title, assignee incl. "Assigned to me", priority) apply to Board, List 
 **Fixes.** Task updates now store dates as real dates (they were saved as text) and an explicit empty date clears it; subtasks are validated; `updatedAt` is set on every edit. The CSS build was dropping the unprefixed `backdrop-filter` wherever the `-webkit-` form was also written, so Chrome and Edge showed no glass blur; the prefixed lines are removed and the build adds them.
 
 **Reviewing without a database.** `EMS_DEMO_DATA=1` makes the three work pages render sample data. It is ignored on Vercel and in tests, so it can never show sample data in production.
+
+## Hardening pass (after Phase 1)
+
+- **Server-rendered** Home, My tasks, Inbox, Projects, task page, Timesheet, Import, Recurring and Analytics read only the fields they show (`src/lib/work/mine.ts`, `data.ts`). `/api/tasks` supports `fields=lite`, `limit`, `before`, `q`; notifications support `before`.
+- **Recurring tasks** also run from normal traffic, at most every 15 minutes (`src/lib/recurringKick.ts`), so a missed daily cron no longer delays them.
+- **Time**: away detection (`src/components/time/IdleWatcher.tsx`), backdated starts, discard idle time, manual entries, new timesheet with CSV export.
+- **Offline**: `public/ems-sw.js` keeps pages and API reads on the device; `src/lib/offline.ts` queues edits in IndexedDB and replays them on reconnect; sign-out clears everything.
+- **Data cleanup**: `npm run db:normalize` now also converts text dates (run it again with `--apply`; backup and `--restore` as before).
+- **Repo cleanup**: archived Streamlit app, Python devcontainer, template SVGs, unused APIs (`/api/dashboard`, `/api/stats`) and stylesheets removed.
+- Still on their previous screens, restyled: Messages, Administration, Profile, Task templates, Meetings.
 
 ## Database normalisation (run before Phase 1 ships)
 

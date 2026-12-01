@@ -5,6 +5,8 @@ import { useSession, signOut } from 'next-auth/react';
 import { roleAllows } from '@/lib/roles';
 import { useCachedApi } from '@/lib/useCachedApi';
 import { useOnline } from '@/lib/useOnline';
+import { clearOfflineData, onOutboxChange, pendingChanges } from '@/lib/offline';
+import { useEffect, useState } from 'react';
 import Icon, { type IconName } from '@/components/ui/Icon';
 import Avatar, { colorFor } from '@/components/ui/Avatar';
 import ThemeToggle from '@/components/theme/ThemeToggle';
@@ -42,6 +44,8 @@ export default function Sidebar({ onNavigate, unread }: { onNavigate?: () => voi
   const pathname = usePathname();
   const { data: session } = useSession();
   const online = useOnline();
+  const [pending, setPending] = useState(0);
+  useEffect(() => { const load = () => { pendingChanges().then(l => setPending(l.length)).catch(() => {}); }; load(); const off = onOutboxChange(load); window.addEventListener('online', load); return () => { off(); window.removeEventListener('online', load); }; }, []);
   const canAdmin = Boolean(session?.user?.role && roleAllows('PLATFORM', session.user.role, 'company.monitor'));
   const { data: workspaces } = useCachedApi<WorkspaceLite[]>({ cacheKey: 'nav:workspaces', initialData: [], fetcher: () => getJson('/api/sidebar?lite=1'), ttlMs: 120_000 });
 
@@ -60,6 +64,7 @@ export default function Sidebar({ onNavigate, unread }: { onNavigate?: () => voi
         await sub.unsubscribe();
       }
     } catch { /* best effort */ }
+    await clearOfflineData();
     await signOut();
   };
 
@@ -105,7 +110,7 @@ export default function Sidebar({ onNavigate, unread }: { onNavigate?: () => voi
       </>}
 
       <div className="ds-sbf">
-        <div className={`ds-net ${online ? '' : 'off'}`} role="status"><i />{online ? 'Online · synced' : 'Offline · showing saved data'}</div>
+        <div className={`ds-net ${online ? '' : 'off'}`} role="status"><i />{online ? (pending ? `Online · syncing ${pending} change${pending === 1 ? '' : 's'}` : 'Online · synced') : pending ? `Offline · ${pending} change${pending === 1 ? '' : 's'} waiting` : 'Offline · showing saved data'}</div>
         <div className="ds-me">
           <Link href="/profile" onClick={onNavigate}><Avatar name={session?.user?.name} seed={session?.user?.email} size="md" /></Link>
           <Link href="/profile" className="nm" onClick={onNavigate}><b>{session?.user?.name || 'Signed in'}</b><small>{ROLE_LABEL[session?.user?.role || ''] || 'Member'}</small></Link>

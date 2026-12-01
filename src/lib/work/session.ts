@@ -10,3 +10,11 @@ export async function requireUserId() {
   if (!id) redirect('/auth/signin');
   return id;
 }
+
+/** The signed-in user with their platform role (for pages that show more to managers). */
+export async function requireUser() {
+  const session = await getServerSession(authOptions);
+  const user = session?.user as { id?: string; role?: string } | undefined;
+  if (!user?.id) redirect('/auth/signin');
+  return { id: user.id, role: String(user.role || 'EMPLOYEE') };
+}

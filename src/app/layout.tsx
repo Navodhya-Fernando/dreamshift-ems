@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "@/styles/tokens.css";
 import "./globals.css";
+import "@/components/work/work.css";
 import AppShell from "@/components/layout/AppShell";
 import AuthProvider from "@/components/AuthProvider";
 import RegisterServiceWorker from "@/components/layout/RegisterServiceWorker";

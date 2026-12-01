@@ -64,3 +64,39 @@ export type ProjectDetail = {
   tasks: TaskItem[];
   people: Person[];
 };
+
+export type MyTask = TaskItem & { projectName: string; workspaceName: string };
+export type MyProject = { id: string; name: string; workspaceName: string; statuses: StatusOption[]; closed: boolean };
+export type InboxItem = { id: string; type: 'assignment' | 'mention' | 'deadline' | 'system'; title: string; message: string; link?: string; isRead: boolean; createdAt: string };
+export type MyWork = {
+  me: Person | null;
+  open: MyTask[];
+  /** Completed in the last 14 days; older ones load on demand. */
+  done: MyTask[];
+  projects: MyProject[];
+  people: Person[];
+  loggedThisWeek: number;
+  loggedToday: number;
+};
+
+export type TimeEntryItem = { id: string; taskId: string; taskTitle: string; projectId: string; projectName: string; workspaceName: string; start: string; end: string; seconds: number; note: string; source: 'TIMER' | 'MANUAL' };
+export type Timesheet = { from: string; to: string; entries: TimeEntryItem[]; tasks: MyTask[]; recentTaskIds: string[] };
+
+export type PersonStats = { id: string; name: string; email: string; title?: string; seconds: number; done: number; open: number; overdue: number; topProject?: string };
+export type Analytics = {
+  rangeDays: number;
+  /** Your hours per day for the range (oldest first) and per project. */
+  myDaily: { day: string; seconds: number }[];
+  myByProject: { name: string; workspace: string; seconds: number }[];
+  myDonePerWeek: { week: string; done: number; onTime: number }[];
+  mine: { seconds: number; done: number; onTimeRate: number | null; open: number; overdue: number };
+  /** Team view, for company and workspace admins only. */
+  team?: { people: PersonStats[]; byProject: { name: string; workspace: string; seconds: number; people: number }[]; seconds: number };
+};
+
+export type ProfileData = {
+  me: Person & { role: string; joined?: string; linkedin?: string; contractEnds?: string };
+  history: { title: string; from: string; to?: string; note?: string }[];
+  workspaces: { id: string; name: string; role: string }[];
+  work: { open: number; overdue: number; doneRecent: number; loggedWeek: number };
+};

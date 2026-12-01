@@ -1,245 +1,119 @@
-"use client";
-
-import React from 'react';
-import { useSession } from 'next-auth/react';
-import { useRouter } from 'next/navigation';
-import {
-  CheckSquare, Clock, AlertCircle, ArrowRight
-} from 'lucide-react';
 import Link from 'next/link';
-import DataStatusBanner from '@/components/ui/DataStatusBanner';
-import { useCachedApi } from '@/lib/useCachedApi';
-import './home.css';
+import type { Metadata } from 'next';
+import Icon from '@/components/ui/Icon';
+import { requireUserId } from '@/lib/work/session';
+import { getInbox, getMyWork } from '@/lib/work/mine';
+import { daysUntil, formatDuration, isOverdue } from '@/lib/work/metrics';
+import type { InboxItem, MyTask } from '@/lib/work/types';
+import { Due, Kpi, PriorityFlag, StatusPill } from '@/components/work/ui';
+import Greeting from '@/components/work/Greeting';
+import { colorFor } from '@/components/ui/Avatar';
 
-function greeting() {
-  const hour = new Date().getHours();
-  if (hour < 12) return 'Good morning';
-  if (hour < 17) return 'Good afternoon';
-  return 'Good evening';
+export const metadata: Metadata = { title: 'Home · DreamShift EMS' };
+
+const INBOX_ICON: Record<InboxItem['type'], 'tasks' | 'chat' | 'clock' | 'info'> = { assignment: 'tasks', mention: 'chat', deadline: 'clock', system: 'info' };
+
+function TaskLine({ t }: { t: MyTask }) {
+  return (
+    <Link href={`/tasks?task=${t.id}`} className="w-row w-hrow">
+      <span className="w-dot" style={{ background: colorFor(t.workspaceName || t.projectName) }} aria-hidden="true" />
+      <span className="t"><b>{t.title}</b><small>{t.projectName}</small></span>
+      {t.priority !== 'MEDIUM' && <PriorityFlag priority={t.priority} />}
+      <StatusPill status={t.status} />
+      <span style={{ width: 88, textAlign: 'right', flex: 'none' }}><Due date={t.dueDate} status={t.status} /></span>
+    </Link>
+  );
 }
 
-function urgencyClass(dueDate?: string | null) {
-  if (!dueDate) return '';
-  const daysLeft = Math.ceil((new Date(dueDate).getTime() - Date.now()) / 86400000);
-  if (daysLeft < 0) return 'urgency-critical';
-  if (daysLeft <= 1) return 'urgency-critical';
-  if (daysLeft <= 3) return 'urgency-high';
-  if (daysLeft <= 7) return 'urgency-medium';
-  return 'urgency-low';
+function ago(iso: string) {
+  const m = Math.round((Date.now() - Date.parse(iso)) / 60_000);
+  if (m < 1) return 'now';
+  if (m < 60) return `${m}m`;
+  if (m < 1440) return `${Math.round(m / 60)}h`;
+  return `${Math.round(m / 1440)}d`;
 }
 
-function formatDate(dateValue?: string | null) {
-  if (!dateValue) return '—';
-  return new Date(dateValue).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-}
+export default async function HomePage() {
+  const userId = await requireUserId();
+  const [work, inbox] = await Promise.all([getMyWork(userId), getInbox(userId, 6)]);
+  const now = new Date();
+  const overdue = work.open.filter(t => isOverdue(t, now));
+  const today = work.open.filter(t => t.dueDate && daysUntil(t.dueDate, now) === 0);
+  const doing = work.open.filter(t => t.status === 'IN_PROGRESS' && !overdue.includes(t) && !today.includes(t));
+  const week = work.open.filter(t => { const d = daysUntil(t.dueDate, now); return d !== null && d >= 1 && d <= 7; })
+    .sort((a, b) => a.dueDate!.localeCompare(b.dueDate!));
+  const focus = [...overdue, ...today, ...doing].slice(0, 9);
+  const doneWeek = work.done.filter(t => (t.endDate || t.updatedAt) && now.getTime() - Date.parse((t.endDate || t.updatedAt)!) < 7 * 86_400_000).length;
+  const unread = inbox.filter(n => !n.isRead).length;
 
-type DashboardTask = {
-  _id: string;
-  title: string;
-  dueDate?: string;
-  status: string;
-  projectId?: { name?: string } | string;
-  projectName?: string;
-};
-
-type ActivityItem = {
-  id: string;
-  msg: string;
-  time: string;
-  color: string;
-};
-
-type DashboardResponse = {
-  kpi: { active: number; completion: number; hours: string; overdue: number };
-  myTasks: DashboardTask[];
-  upcoming: Array<{ id: string; title: string; dueDate?: string; projectName: string }>;
-  activity: ActivityItem[];
-  insights: {
-    completionProbability: number;
-    burnoutRiskScore: number;
-    burnoutRiskLabel: string;
-  };
-};
-
-const INITIAL_DASHBOARD: DashboardResponse = {
-  kpi: { active: 0, completion: 0, hours: '0.0h', overdue: 0 },
-  myTasks: [],
-  upcoming: [],
-  activity: [],
-  insights: { completionProbability: 0, burnoutRiskScore: 0, burnoutRiskLabel: 'Low' },
-};
-
-export default function HomePage() {
-  const router = useRouter();
-  const { data: session, status } = useSession();
-  const {
-    data,
-    loading,
-    error,
-    isRefreshing,
-    lastUpdated,
-    refresh,
-  } = useCachedApi<DashboardResponse>({
-    cacheKey: 'home-dashboard-v1',
-    initialData: INITIAL_DASHBOARD,
-    fetcher: async () => {
-      const res = await fetch('/api/dashboard', { cache: 'no-store' });
-      const json = await res.json();
-      if (!json.success) throw new Error(json.error || 'Failed to load dashboard');
-      return json.data as DashboardResponse;
-    },
-    ttlMs: 90000,
-  });
-
-  const firstName = session?.user?.name?.split(' ')[0] || 'there';
-
-  React.useEffect(() => {
-    if (status === 'unauthenticated') {
-      router.replace('/auth/signin');
-    }
-  }, [router, status]);
-
-  if (status !== 'authenticated') {
-    return (
-      <div className="page-wrapper home-page animate-in">
-        <div className="card" style={{ padding: 20, color: 'var(--text-secondary)' }}>
-          Preparing your workspace...
-        </div>
-      </div>
-    );
+  const byProject = new Map<string, { name: string; ws: string; open: number; late: number }>();
+  for (const t of work.open) {
+    const e = byProject.get(t.projectId) || { name: t.projectName, ws: t.workspaceName, open: 0, late: 0 };
+    e.open++; if (isOverdue(t, now)) e.late++;
+    byProject.set(t.projectId, e);
   }
+  const projects = [...byProject.entries()].sort((a, b) => b[1].open - a[1].open).slice(0, 6);
+
+  const summary = work.open.length === 0 ? 'Nothing open. Nice.'
+    : `${work.open.length} open task${work.open.length === 1 ? '' : 's'}${today.length ? `, ${today.length} due today` : ''}${overdue.length ? `, ${overdue.length} overdue` : ''}`;
 
   return (
-    <div className="page-wrapper home-page animate-in">
-      <div className="home-header">
-        <div>
-          <h1 className="home-greeting">{greeting()}, {firstName}.</h1>
-          <p className="text-muted text-sm">Here&apos;s what&apos;s happening in your workspace today.</p>
-        </div>
-        <div className="home-header-actions">
-          <Link href="/tasks" className="btn btn-primary">
-            View all tasks <ArrowRight size={14} />
-          </Link>
+    <div className="page-wrapper">
+      <div className="w-hd">
+        <Greeting name={(work.me?.name || 'there').split(' ')[0]} summary={summary} />
+        <div className="act">
+          <Link href="/tasks" className="btn">My tasks</Link>
+          <Link href="/tasks?new=1" className="btn btn-primary"><Icon name="plus" size={16} />New task</Link>
         </div>
       </div>
 
-      <DataStatusBanner
-        loading={loading}
-        error={error}
-        lastUpdated={lastUpdated}
-        isRefreshing={isRefreshing}
-        onRetry={refresh}
-        onRefresh={refresh}
-      />
-
-      <div className="kpi-grid">
-        {[
-          { label: 'Open tasks', value: data.kpi.active, icon: CheckSquare, color: '#5B6BF8' },
-          { label: 'Hours Logged', value: data.kpi.hours, icon: Clock, color: '#F59E0B' },
-          { label: 'Overdue tasks', value: data.kpi.overdue, icon: AlertCircle, color: '#EF4444' },
-        ].map(({ label, value, icon: Icon, color }) => (
-          <div className="kpi-card" key={label}>
-            <div className="kpi-icon" style={{ background: `${color}1A`, color }}>
-              <Icon size={18} />
-            </div>
-            <div>
-              <div className="kpi-value">{value}</div>
-              <div className="kpi-label">{label}</div>
-            </div>
-          </div>
-        ))}
+      <div className="w-grid w-g4" style={{ marginBottom: 18 }}>
+        <Kpi label="Open tasks" value={work.open.length} note={`${doing.length + today.filter(t => t.status === 'IN_PROGRESS').length} in progress`} />
+        <Kpi label="Due this week" value={today.length + week.length} note={`${today.length} today`} />
+        <Kpi label="Overdue" value={overdue.length} tone={overdue.length ? 'late' : undefined} note={overdue.length ? 'Needs attention first' : 'All on time'} />
+        <Kpi label="Logged this week" value={formatDuration(work.loggedThisWeek)} note={`${formatDuration(work.loggedToday)} today · ${doneWeek} done`} />
       </div>
 
-      <div className="home-grid">
-        <div className="home-col-main">
-          <div className="section-header">
-            <span className="section-title">My Tasks</span>
-            <Link href="/tasks" className="btn btn-ghost text-sm">View all</Link>
-          </div>
+      <div className="w-split w-split-wide">
+        <section className="w-card">
+          <div className="w-ch"><h2>Focus</h2><span className="w-due">Overdue, due today and in progress</span><div className="r"><Link href="/tasks" className="btn btn-ghost">View all</Link></div></div>
+          {focus.length ? focus.map(t => <TaskLine key={t.id} t={t} />) : <div className="w-empty"><b>You’re clear for today</b>Nothing overdue, due today or in progress.</div>}
+        </section>
 
-          {loading ? (
-            <div className="empty-state card">
-              <p style={{ color: 'var(--text-secondary)' }}>Loading tasks...</p>
-            </div>
-          ) : data.myTasks.length === 0 ? (
-            <div className="empty-state card">
-              <CheckSquare size={28} color="var(--text-disabled)" />
-              <p style={{ color: 'var(--text-secondary)', marginTop: 8 }}>All caught up! No pending tasks.</p>
-            </div>
-          ) : (
-            <div className="task-table card">
-              <div className="task-table-header">
-                <span>Task</span><span>Project</span><span>Due</span><span>Status</span>
-              </div>
-              {data.myTasks.map((task) => (
-                <Link href={`/tasks/${task._id}`} key={task._id} className={`task-row ${urgencyClass(task.dueDate)}`}>
-                  <span className="task-row-title">{task.title}</span>
-                  <span className="text-muted text-sm">{task.projectName || (typeof task.projectId === 'object' ? task.projectId?.name : undefined) || 'General'}</span>
-                  <span className="text-sm" style={{ color: task.dueDate && new Date(task.dueDate) < new Date() ? 'var(--urgency-critical)' : 'var(--text-secondary)' }}>
-                    {formatDate(task.dueDate)}
-                  </span>
-                  <span className={`badge badge-${task.status === 'done' ? 'done' : task.status === 'in_progress' ? 'doing' : 'todo'}`}>
-                    {task.status.replace(/_/g, ' ').replace(/\b\w/g, char => char.toUpperCase())}
-                  </span>
-                </Link>
-              ))}
-            </div>
-          )}
+        <div style={{ display: 'grid', gap: 16, minWidth: 0 }}>
+          <section className="w-card">
+            <div className="w-ch"><h2>Inbox</h2>{unread > 0 && <span className="w-tag" style={{ background: 'var(--acc-soft)', color: 'var(--acc-ink)' }}>{unread} new</span>}<div className="r"><Link href="/notifications" className="btn btn-ghost">Open</Link></div></div>
+            {inbox.length ? inbox.slice(0, 5).map(n => (
+              <Link key={n.id} href={n.link || '/notifications'} className="w-row">
+                <span className="w-ib" data-type={n.type}><Icon name={INBOX_ICON[n.type]} size={15} /></span>
+                <span className="t"><b style={n.isRead ? { fontWeight: 500, color: 'var(--ink2)' } : undefined}>{n.title}</b><small>{n.message}</small></span>
+                <span className="w-due" style={{ flex: 'none' }}>{ago(n.createdAt)}</span>
+                {!n.isRead && <span className="w-unread" aria-label="Unread" />}
+              </Link>
+            )) : <div className="w-empty">No notifications yet.</div>}
+          </section>
 
-          <Link href="/analytics" className="btn btn-ghost">View performance analytics <ArrowRight size={14} /></Link>
+          <section className="w-card">
+            <div className="w-ch"><h2>Coming up</h2><span className="w-due">Next 7 days</span></div>
+            {week.length ? week.slice(0, 6).map(t => <TaskLine key={t.id} t={t} />) : <div className="w-empty">Nothing due in the next 7 days.</div>}
+          </section>
         </div>
+      </div>
 
-        <div className="home-col-side">
-          <div className="section-header">
-            <span className="section-title">Upcoming Deadlines</span>
-          </div>
-
-          <div className="deadline-list">
-            {data.upcoming.length === 0 ? (
-              <div className="deadline-item card">
-                <div className="deadline-title">No upcoming deadlines</div>
-                <div className="deadline-meta"><span>You are clear for now</span><span>—</span></div>
-              </div>
-            ) : data.upcoming.map((item) => (
-              <Link href={`/tasks/${item.id}`} key={item.id} className={`deadline-item card ${urgencyClass(item.dueDate)}`}>
-                <div className="deadline-title">{item.title}</div>
-                <div className="deadline-meta">
-                  <span>{item.projectName}</span>
-                  <span style={{ color: 'var(--urgency-critical)' }}>{formatDate(item.dueDate)}</span>
-                </div>
+      {projects.length > 0 && (
+        <section className="w-sec">
+          <h2 className="w-h2">Where your work is</h2>
+          <div className="w-grid w-g3">
+            {projects.map(([id, p]) => (
+              <Link key={id} href={`/projects/${id}`} className="w-card p w-proj">
+                <span className="w-dot" style={{ background: colorFor(p.ws || p.name) }} aria-hidden="true" />
+                <span style={{ minWidth: 0, flex: 1 }}><b>{p.name}</b><small>{p.ws}</small></span>
+                <span className="num" style={{ textAlign: 'right' }}><b>{p.open}</b><small>{p.late ? <span style={{ color: 'var(--red)' }}>{p.late} late</span> : 'open'}</small></span>
               </Link>
             ))}
-
-            <Link href="/notifications" className="btn btn-secondary w-full justify-center" style={{ marginTop: 8 }}>
-              Go to Notifications
-            </Link>
           </div>
-
-          <div className="section-header" style={{ marginTop: 24 }}>
-            <span className="section-title">Activity</span>
-          </div>
-
-          <div className="activity-list card">
-            {data.activity.length === 0 ? (
-              <div className="activity-item">
-                <div className="activity-dot" style={{ background: '#6B7280' }} />
-                <div>
-                  <div className="activity-msg">No recent activity</div>
-                  <div className="activity-time">—</div>
-                </div>
-              </div>
-            ) : data.activity.map((item) => (
-              <div key={item.id} className="activity-item">
-                <div className="activity-dot" style={{ background: item.color }} />
-                <div>
-                  <div className="activity-msg">{item.msg}</div>
-                  <div className="activity-time">{item.time}</div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
+        </section>
+      )}
     </div>
   );
 }

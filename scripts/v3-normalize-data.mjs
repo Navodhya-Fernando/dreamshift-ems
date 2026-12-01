@@ -46,6 +46,22 @@ const toDate = v => {
   return Number.isNaN(d.getTime()) ? null : d;
 };
 
+/** Dates saved as text (older app versions sent ISO strings straight to the database) become real dates; empty text becomes null. */
+export const textDates = (label, fields) => [label, doc => {
+  const set = {};
+  for (const f of fields) {
+    const v = doc[f];
+    if (typeof v !== 'string') continue;
+    if (!v.trim()) { set[f] = null; continue; }
+    const d = toDate(v);
+    if (d) set[f] = d;
+  }
+  if (Array.isArray(doc.subtasks) && fields.includes('dueDate') && doc.subtasks.some(s => typeof s?.dueDate === 'string')) {
+    set.subtasks = doc.subtasks.map(s => (typeof s?.dueDate === 'string' ? { ...s, dueDate: s.dueDate.trim() ? toDate(s.dueDate) : null } : s));
+  }
+  return Object.keys(set).length ? set : null;
+}];
+
 /** Each rule returns the $set for one document, or null when nothing needs to change. */
 export function taskRules(usersByEmail, usersByName) {
   return [
@@ -70,6 +86,7 @@ export function taskRules(usersByEmail, usersByName) {
     ['tasks.dueDate from due_date', t => (t.dueDate || !t.due_date ? null : toDate(t.due_date) && { dueDate: toDate(t.due_date) })],
     ['tasks.startDate from start_date', t => (t.startDate || !t.start_date ? null : toDate(t.start_date) && { startDate: toDate(t.start_date) })],
     ['tasks.createdAt from created_at', t => (t.createdAt || !t.created_at ? null : toDate(t.created_at) && { createdAt: toDate(t.created_at) })],
+    textDates('tasks: text dates -> dates', ['dueDate', 'startDate', 'endDate', 'createdAt', 'updatedAt']),
     ['tasks.status upper-cased', t => (typeof t.status === 'string' && t.status !== t.status.toUpperCase() ? { status: t.status.toUpperCase() } : null)],
   ];
 }
@@ -82,6 +99,7 @@ export const projectRules = [
   }],
   ['projects.deadline from end_date', p => (p.deadline || !p.end_date ? null : toDate(p.end_date) && { deadline: toDate(p.end_date) })],
   ['projects.createdAt from created_at', p => (p.createdAt || !p.created_at ? null : toDate(p.created_at) && { createdAt: toDate(p.created_at) })],
+  textDates('projects: text dates -> dates', ['deadline', 'startDate', 'endDate', 'createdAt', 'updatedAt']),
 ];
 
 /** Works out every change for one collection without writing anything. */

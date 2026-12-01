@@ -12,7 +12,9 @@ export default function MonthCalendar({ events, onEventClick }: { events: EventI
       initialView="dayGridMonth"
       events={events}
       eventClick={onEventClick}
-      headerToolbar={{ left: 'prev,next today', center: 'title', right: 'dayGridMonth,dayGridWeek' }}
+      headerToolbar={{ left: "title", center: "", right: "today prev,next dayGridMonth,dayGridWeek" }}
+      firstDay={1}
+      buttonText={{ today: "Today", month: "Month", week: "Week" }}
       height="auto"
       aspectRatio={1.45}
     />

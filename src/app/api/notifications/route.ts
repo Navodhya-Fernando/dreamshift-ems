@@ -19,11 +19,13 @@ export async function GET(req: Request) {
 
     const { searchParams } = new URL(req.url);
     const limit = Math.min(Math.max(Number(searchParams.get('limit') || 20), 1), 100);
+    const beforeRaw = searchParams.get('before');
+    const before = beforeRaw && !Number.isNaN(Date.parse(beforeRaw)) ? new Date(beforeRaw) : null;
 
     const userObjectId = new mongoose.Types.ObjectId(userId);
 
     const [items, unreadCount] = await Promise.all([
-      Notification.find({ userId: userObjectId }).sort({ createdAt: -1 }).limit(limit).lean(),
+      Notification.find({ userId: userObjectId, ...(before ? { createdAt: { $lt: before } } : {}) }, { metadata: 0 }).sort({ createdAt: -1 }).limit(limit).lean(),
       Notification.countDocuments({ userId: userObjectId, isRead: false }),
     ]);
 

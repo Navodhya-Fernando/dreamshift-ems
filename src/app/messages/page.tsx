@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
-import { Check, CheckCheck, Hash, Plus, Reply, Search, Send, Smile, Sparkles, Trash2, Users, X } from 'lucide-react';
+import { Check, CheckCheck, Hash, Plus, RefreshCw, Reply, Search, Send, Smile, Sparkles, Trash2, Users, X } from 'lucide-react';
 import { useCachedApi } from '@/lib/useCachedApi';
 import { toastError } from '@/lib/toast';
 import './messages.css';
@@ -368,7 +368,7 @@ export default function MessagesPage() {
     initialData: INITIAL_TASKS,
     enabled: Boolean(currentUserId),
     fetcher: async () => {
-      const res = await fetch('/api/tasks?scope=all', { cache: 'no-store' });
+      const res = await fetch('/api/tasks?scope=all&fields=lite&limit=300', { cache: 'no-store' });
       const json = await res.json();
       if (!json.success) throw new Error(json.error || 'Failed to load tasks');
       return (json.data || []) as TaskItem[];
@@ -1003,35 +1003,29 @@ export default function MessagesPage() {
       </aside>
 
       <main className="messages-thread-panel">
-        <div className="thread-sync-bar">
-          <span className={`thread-sync-text ${threadError ? 'error' : ''}`}>
-            {threadError || (threadLoading ? 'Loading messages...' : threadRefreshing ? 'Refreshing...' : syncLabel)}
-          </span>
-          <button className="thread-sync-refresh" type="button" onClick={() => refreshThread()} disabled={threadLoading || threadRefreshing}>
-            {threadError ? 'Retry' : 'Refresh'}
-          </button>
-        </div>
-
-        <header className="thread-hero">
-          <div className="thread-hero-copy">
-            <div className="thread-hero-topline">
-              <span className="section-kicker">Live chat</span>
-              <span className={`connection-pill ${streamHealthy ? 'ok' : 'warn'}`}>{streamHealthy ? 'Live sync' : 'Polling fallback'}</span>
+        {activeThreadKey ? (
+          <header className="thread-hero">
+            <Avatar
+              className="thread-avatar"
+              name={activeThreadTitle}
+              url={activeConversation ? '' : resolveAvatarUrl(activeUser)}
+              icon={activeConversation ? <Users size={16} /> : undefined}
+            />
+            <div className="thread-hero-copy">
+              <h2>{activeThreadTitle}</h2>
+              <p>{activeThreadSubtitle}</p>
             </div>
-            <div className="thread-hero-title-row">
-              <Avatar
-                className="thread-avatar"
-                name={activeThreadTitle}
-                url={activeConversation ? '' : resolveAvatarUrl(activeUser)}
-                icon={activeConversation ? <Users size={16} /> : undefined}
-              />
-              <div>
-                <h2>{activeThreadTitle}</h2>
-                <p>{activeThreadSubtitle}</p>
-              </div>
+            <div className="thread-sync-bar">
+              <span className={`connection-pill ${streamHealthy ? 'ok' : 'warn'}`} title={streamHealthy ? 'New messages appear instantly' : 'Checking for new messages every few seconds'}>{streamHealthy ? 'Live' : 'Syncing'}</span>
+              <span className={`thread-sync-text ${threadError ? 'error' : ''}`}>
+                {threadError || (threadLoading ? 'Loading…' : threadRefreshing ? 'Refreshing…' : syncLabel)}
+              </span>
+              <button className="thread-sync-refresh" type="button" onClick={() => refreshThread()} disabled={threadLoading || threadRefreshing} aria-label="Refresh messages" title="Refresh">
+                <RefreshCw size={14} />
+              </button>
             </div>
-          </div>
-        </header>
+          </header>
+        ) : null}
 
         <section ref={threadContainerRef} className="thread-messages" onScroll={onThreadScroll}>
           {hasMore ? (

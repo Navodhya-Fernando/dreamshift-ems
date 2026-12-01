@@ -115,7 +115,7 @@ dreamshift-ems/
     components/          # Shared UI components
     lib/                 # Auth, DB, roles, events, caching utilities
     models/              # Mongoose schemas
-  legacy/                # Legacy Streamlit implementation (archived)
+  (the old Streamlit app was removed; it is still in git history at commit a43ce14)
   public/                # Static assets
 ```
 
