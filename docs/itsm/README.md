@@ -25,10 +25,13 @@ This branch only adds the EMS side, and all of it is inert unless `ENABLE_ITSM=t
 | Route | Who | What |
 |---|---|---|
 | `/requests` | everyone | My Requests: open/closed, needs-your-reply banner |
-| `/requests/new` | everyone | Catalogue picker and dynamic form (one idempotency key per form) |
+| `/requests/new` | everyone | Catalogue picker and dynamic form (one idempotency key per form); suggests matching help articles while typing |
 | `/requests/[ref]` | requester, department head, engineers | Ticket, conversation, cancel / answer / confirm / reopen |
 | `/itsm` | ITSM staff | Engineering overview: triage queue, incidents, overdue, upcoming, workload |
 | `/itsm/tickets`, `/itsm/tickets/[ref]` | ITSM staff | Filterable queue; assign, prioritise, commit dates, estimate, internal notes, transitions |
+| `/help`, `/help/[slug]` | everyone | Plain-language search and published help articles (only those the person may read) |
+| `/itsm/knowledge`, `/itsm/knowledge/[slug]` | ITSM staff | Write articles; send for review, approve (by someone else), make live, take offline; secret warnings |
+| `/itsm/systems`, `/itsm/systems/[code]` | ITSM staff | Systems registry, owners, connections, "if this goes down" impact, confirm unverified entries |
 
 Sidebar shows **Requests** for everyone and **Engineering** for ITSM staff, only when the flag is on.
 Access is enforced by the ITSM API and database, not by hiding links.
