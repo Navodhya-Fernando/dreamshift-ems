@@ -19,3 +19,23 @@ This branch only adds the EMS side, and all of it is inert unless `ENABLE_ITSM=t
 | `ITSM_API_BASE_URL` | Base URL of the ITSM service, e.g. `http://localhost:8090`. |
 | `ITSM_JWT_SECRET` | Shared HS256 secret (32+ chars) used to sign user tokens for ITSM. Same value as the service's `ITSM_JWT_SECRET`. |
 | `ITSM_EVENTS_WEBHOOK_SECRET` | HMAC secret the ITSM outbox worker uses to sign events sent to EMS. |
+
+## Screens (only when `ENABLE_ITSM=true`)
+
+| Route | Who | What |
+|---|---|---|
+| `/requests` | everyone | My Requests: open/closed, needs-your-reply banner |
+| `/requests/new` | everyone | Catalogue picker and dynamic form (one idempotency key per form) |
+| `/requests/[ref]` | requester, department head, engineers | Ticket, conversation, cancel / answer / confirm / reopen |
+| `/itsm` | ITSM staff | Engineering overview: triage queue, incidents, overdue, upcoming, workload |
+| `/itsm/tickets`, `/itsm/tickets/[ref]` | ITSM staff | Filterable queue; assign, prioritise, commit dates, estimate, internal notes, transitions |
+
+Sidebar shows **Requests** for everyone and **Engineering** for ITSM staff, only when the flag is on.
+Access is enforced by the ITSM API and database, not by hiding links.
+
+## Verification status
+
+- Unit tests (`tests/itsm-integration.test.mjs`), `tsc`, lint of changed files and `next build` pass.
+- EMS-signed tokens were checked against a running ITSM service (create + list as an employee).
+- Browser end-to-end tests of these screens still need a MongoDB to sign in against. They are planned
+  for the CI smoke test (which has MongoDB) in the hardening phase.

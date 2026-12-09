@@ -35,7 +35,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <div className="ds-wall" aria-hidden="true"><i /><i /><i /><i /></div>
         <RegisterServiceWorker />
         <AuthProvider session={session}>
-          <AppShell>{children}</AppShell>
+          <AppShell features={{ itsm: process.env.ENABLE_ITSM === 'true' }}>{children}</AppShell>
         </AuthProvider>
       </body>
     </html>

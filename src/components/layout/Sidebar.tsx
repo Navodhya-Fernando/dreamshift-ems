@@ -33,6 +33,19 @@ const ROLE_LABEL: Record<string, string> = { OWNER: 'Owner', ADMIN: 'Company adm
 
 type WorkspaceLite = { id: string; name: string; projectsCount: number };
 
+// ITSM entries appear only when ENABLE_ITSM is on; "Engineering" only for ITSM staff (checked server-side too).
+function withItsm(groups: typeof GROUPS, enabled: boolean, staff: boolean) {
+  if (!enabled) return groups;
+  return groups.map(g => g.label === 'Workspace'
+    ? { ...g, items: [...g.items, { label: 'Requests', path: '/requests', icon: 'help' as IconName }, ...(staff ? [{ label: 'Engineering', path: '/itsm', icon: 'board' as IconName }] : [])] }
+    : g);
+}
+function useItsmStaff(enabled: boolean) {
+  const { data } = useCachedApi<{ is_staff: boolean }>({ cacheKey: 'itsm:me', initialData: { is_staff: false }, enabled, ttlMs: 300_000,
+    fetcher: async () => { const r = await fetch('/api/itsm/admin/me', { cache: 'no-store' }); if (!r.ok) return { is_staff: false }; const d = await r.json(); return { is_staff: Boolean(d?.is_staff) }; } });
+  return enabled && data.is_staff;
+}
+
 async function getJson<T>(url: string): Promise<T> {
   const response = await fetch(url, { cache: 'no-store' });
   const payload = await response.json();
@@ -40,12 +53,13 @@ async function getJson<T>(url: string): Promise<T> {
   return payload.data as T;
 }
 
-export default function Sidebar({ onNavigate, unread }: { onNavigate?: () => void; unread: number }) {
+export default function Sidebar({ onNavigate, unread, itsm = false }: { onNavigate?: () => void; unread: number; itsm?: boolean }) {
   const pathname = usePathname();
   const { data: session } = useSession();
   const online = useOnline();
   const [pending, setPending] = useState(0);
   useEffect(() => { const load = () => { pendingChanges().then(l => setPending(l.length)).catch(() => {}); }; load(); const off = onOutboxChange(load); window.addEventListener('online', load); return () => { off(); window.removeEventListener('online', load); }; }, []);
+  const itsmStaff = useItsmStaff(itsm);
   const canAdmin = Boolean(session?.user?.role && roleAllows('PLATFORM', session.user.role, 'company.monitor'));
   const { data: workspaces } = useCachedApi<WorkspaceLite[]>({ cacheKey: 'nav:workspaces', initialData: [], fetcher: () => getJson('/api/sidebar?lite=1'), ttlMs: 120_000 });
 
@@ -78,7 +92,7 @@ export default function Sidebar({ onNavigate, unread }: { onNavigate?: () => voi
         <Icon name="search" size={15} /><span>Search or jump to</span><kbd>⌘K</kbd>
       </button>
 
-      {GROUPS.map(group => (
+      {withItsm(GROUPS, itsm, itsmStaff).map(group => (
         <div key={group.label}>
           <div className="ds-navh">{group.label}</div>
           <nav className="ds-nav" aria-label={group.label}>

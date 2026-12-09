@@ -11,7 +11,7 @@ import { useCachedApi } from '@/lib/useCachedApi';
 
 type NotificationSummary = { unreadCount: number };
 
-export default function AppShell({ children }: { children: React.ReactNode }) {
+export default function AppShell({ children, features }: { children: React.ReactNode; features?: { itsm?: boolean } }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const { data: notifications, refresh } = useCachedApi<NotificationSummary>({
@@ -42,7 +42,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     <TimerProvider>
       <div className={`app-container ${open ? 'nav-open' : ''}`} onKeyDown={e => { if (e.key === 'Escape') setOpen(false); }}>
         <button type="button" className="shell-overlay" aria-label="Close navigation" tabIndex={open ? 0 : -1} onClick={() => setOpen(false)} />
-        <Sidebar onNavigate={() => setOpen(false)} unread={unread} />
+        <Sidebar onNavigate={() => setOpen(false)} unread={unread} itsm={Boolean(features?.itsm)} />
         <div className="main-content">
           <ShellTopbar onToggleNav={() => setOpen(v => !v)} navOpen={open} unread={unread} onNotificationsChange={refreshCount} />
           <main className="ds-view" id="main">{children}</main>
