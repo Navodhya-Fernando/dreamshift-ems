@@ -27,10 +27,10 @@ function List({ items, empty }: { items: Ticket[]; empty: string }) {
   </Link>)}</>;
 }
 
-export default function EngineeringOverview() {
-  const [d, setD] = useState<Overview | null>(null);
+export default function EngineeringOverview({ initial }: { initial?: Record<string, unknown> | null }) {
+  const [d, setD] = useState<Overview | null>((initial as Overview | null | undefined) ?? null);
   const [error, setError] = useState<ItsmError | null>(null);
-  useEffect(() => { itsm<Overview>('dashboard/overview').then(setD).catch(setError); }, []);
+  useEffect(() => { if (!initial) itsm<Overview>('dashboard/overview').then(setD).catch(setError); }, [initial]);
 
   if (error) return <div className="w-card p"><div className="w-err" role="alert">{error.status === 403 ? 'The engineering workspace is only available to the technology team.' : error.message}</div></div>;
   const open = d ? Object.entries(d.counts_by_status).filter(([s]) => !['closed', 'rejected', 'cancelled'].includes(s)).reduce((n, [, c]) => n + c, 0) : 0;

@@ -8,3 +8,13 @@ export async function requireItsmPage() {
   if (!itsmConfig().enabled) notFound();
   return requireUserId();
 }
+
+/** Fetch ITSM data during server render so screens arrive with content (no client waterfall).
+ *  Returns null on any failure; the client component then loads and shows a proper error. */
+export async function itsmInitial<T>(path: string): Promise<T | null> {
+  const { itsmFetch } = await import('./server');
+  try {
+    const r = await itsmFetch(path, { signal: AbortSignal.timeout(4000) });
+    return r.ok ? (await r.json()) as T : null;
+  } catch { return null; }
+}

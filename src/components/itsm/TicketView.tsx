@@ -12,10 +12,10 @@ type Mode = 'employee' | 'engineer';
 // Employees see plain-language actions; engineers see the workflow names.
 const EMPLOYEE_ACTION: Record<string, string> = { cancelled: 'Cancel request', closed: 'Yes, it is done', reopened: 'Reopen', triage: 'I have answered' };
 
-export default function TicketView({ reference, mode }: { reference: string; mode: Mode }) {
+export default function TicketView({ reference, mode, initialTicket, initialComments }: { reference: string; mode: Mode; initialTicket?: Ticket | null; initialComments?: Comment[] }) {
   const created = useSearchParams().get('created') === '1';
-  const [t, setT] = useState<Ticket | null>(null);
-  const [comments, setComments] = useState<Comment[]>([]);
+  const [t, setT] = useState<Ticket | null>(initialTicket ?? null);
+  const [comments, setComments] = useState<Comment[]>(initialComments ?? []);
   const [engineers, setEngineers] = useState<Engineer[]>([]);
   const [error, setError] = useState('');
   const [pending, setPending] = useState<string | null>(null);
@@ -32,7 +32,8 @@ export default function TicketView({ reference, mode }: { reference: string; mod
       setT(ticket); setComments(c.items); setError('');
     } catch (e) { setError((e as Error).message); }
   }, [enc]);
-  useEffect(() => { void load(); }, [load]);
+  const hasInitial = Boolean(initialTicket);
+  useEffect(() => { if (!hasInitial) void load(); }, [load, hasInitial]);
   useEffect(() => { if (engineer) itsm<{ items: Engineer[] }>('admin/engineers').then(d => setEngineers(d.items)).catch(() => {}); }, [engineer]);
 
   const fail = (e: unknown) => {

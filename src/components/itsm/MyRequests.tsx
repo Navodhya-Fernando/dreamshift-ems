@@ -7,15 +7,16 @@ import { itsm, fmtDate, StatusBadge, type Ticket } from './api';
 const CLOSED = new Set(['closed', 'rejected', 'cancelled']);
 const NEEDS_YOU = new Set(['waiting_for_info', 'awaiting_confirmation']);
 
-export default function MyRequests() {
-  const [items, setItems] = useState<Ticket[] | null>(null);
+export default function MyRequests({ initial }: { initial?: Ticket[] }) {
+  const [items, setItems] = useState<Ticket[] | null>(initial ?? null);
   const [error, setError] = useState('');
   const [tab, setTab] = useState<'open' | 'closed'>('open');
   const [q, setQ] = useState('');
 
   useEffect(() => {
+    if (initial) return; // server already rendered the list
     itsm<{ items: Ticket[] }>('tickets?scope=mine&limit=200').then(d => setItems(d.items)).catch(e => setError(e.message));
-  }, []);
+  }, [initial]);
 
   const shown = (items || []).filter(t => (tab === 'open' ? !CLOSED.has(t.status) : CLOSED.has(t.status))
     && (!q || `${t.reference} ${t.title}`.toLowerCase().includes(q.toLowerCase())));
