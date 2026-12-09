@@ -53,7 +53,7 @@ try{
   await anon.json('/api/cron/google-calendar','GET',undefined,401);
   const manifest=await anon.fetch('/manifest.webmanifest');assert.equal(manifest.status,200);assert.equal((await manifest.json()).display,'standalone');
   assert.equal((await anon.fetch('/ems-sw.js')).status,200);
-  assert.equal((await anon.fetch('/app-icons/192')).status,200);
+  assert.equal((await anon.fetch('/app-icons/192.png')).status,200);
   check('Public PWA assets and protected APIs');
   const admin=new Browser(),a=new Browser(),b=new Browser(),mgr=new Browser();
   await admin.signIn(ownerUser.email,password);await a.signIn(employeeUser.email,password);await b.signIn(employeeUser.email,password);await mgr.signIn(managerUser.email,password);
