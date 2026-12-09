@@ -3,6 +3,16 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { itsm, ItsmError, type Category, type FormField, type RequestType, type Ticket } from './api';
+import { DRAFT_KEY } from './chat';
+
+type ChatDraft = {
+  draft: { request_type: string; title: string; description: string; missing_information: string[]; method: string;
+    suggested_engineer: { name: string | null; reason: string } | null; existing_ticket: { reference: string; title: string; status: string } | null };
+  thread: { conversationId?: string; peerUserId?: string }; messageIds: string[];
+};
+function readChatDraft(): ChatDraft | null {
+  try { const raw = sessionStorage.getItem(DRAFT_KEY); return raw ? JSON.parse(raw) as ChatDraft : null; } catch { return null; }
+}
 
 function Field({ f, value, onChange, error }: { f: FormField; value: unknown; onChange: (v: unknown) => void; error?: string }) {
   const id = `f-${f.key}`;
@@ -34,12 +44,13 @@ function withOffset(local: string) {
   return `${local}:00${sign}${String(Math.floor(abs / 60)).padStart(2, '0')}:${String(abs % 60).padStart(2, '0')}`;
 }
 
-export default function NewRequest({ initialType }: { initialType?: string }) {
+export default function NewRequest({ initialType, fromChat = false }: { initialType?: string; fromChat?: boolean }) {
   const router = useRouter();
+  const [chat] = useState<ChatDraft | null>(() => (fromChat && typeof window !== 'undefined' ? readChatDraft() : null));
   const [cats, setCats] = useState<Category[] | null>(null);
   const [type, setType] = useState<RequestType | null>(null);
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
+  const [title, setTitle] = useState(chat?.draft.title || '');
+  const [description, setDescription] = useState(chat?.draft.description || '');
   const [impact, setImpact] = useState('');
   const [deadline, setDeadline] = useState('');
   const [form, setForm] = useState<Record<string, unknown>>({});
@@ -51,10 +62,10 @@ export default function NewRequest({ initialType }: { initialType?: string }) {
   useEffect(() => {
     itsm<{ categories: Category[] }>('catalogue').then(d => {
       setCats(d.categories);
-      const pre = d.categories.flatMap(c => c.request_types).find(t => t.code === initialType);
+      const pre = d.categories.flatMap(c => c.request_types).find(t => t.code === (chat?.draft.request_type || initialType));
       if (pre) setType(pre);
     }).catch(e => setError(e.message));
-  }, [initialType]);
+  }, [initialType, chat]);
 
   const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
@@ -64,8 +75,18 @@ export default function NewRequest({ initialType }: { initialType?: string }) {
     setBusy(true); setError(''); setErrors({});
     const form_data = Object.fromEntries(Object.entries(form).filter(([, v]) => v !== '' && v !== undefined && !(Array.isArray(v) && !v.length)));
     try {
-      const t = await itsm<Ticket>('tickets', { method: 'POST', headers: { 'Idempotency-Key': key.current }, json: {
-        request_type: type.code, title, description, business_impact: impact, form_data, requested_deadline: deadline || undefined } });
+      const ticket = { request_type: type.code, title, description, business_impact: impact, form_data, requested_deadline: deadline || undefined };
+      let t: Ticket;
+      if (chat) {
+        // Created through EMS so it can check the messages again and post the ticket card into the chat.
+        const r = await fetch('/api/itsm/convert', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'create', ...chat.thread, messageIds: chat.messageIds, ticket }) });
+        const d = await r.json();
+        if (!r.ok) throw new ItsmError(d?.error?.message || d?.error || 'Could not create the request', r.status, d?.error?.details);
+        t = d as Ticket;
+        sessionStorage.removeItem(DRAFT_KEY);
+      } else {
+        t = await itsm<Ticket>('tickets', { method: 'POST', headers: { 'Idempotency-Key': key.current }, json: ticket });
+      }
       router.push(`/requests/${encodeURIComponent(t.reference)}?created=1`);
     } catch (err) {
       const ex = err as ItsmError;
@@ -91,6 +112,12 @@ export default function NewRequest({ initialType }: { initialType?: string }) {
   return <form className="w-form" onSubmit={submit} noValidate style={{ maxWidth: 720 }}>
     <div className="w-hd"><div><h1>{type.name}</h1><p>Fields marked * are required. Everything else is optional.</p></div>
       <div className="act"><button type="button" className="btn" onClick={() => { setType(null); setForm({}); setErrors({}); }}>Change type</button></div></div>
+    {chat && <div className="w-hint" role="note">
+      <b>Drafted from {chat.messageIds.length} chat message{chat.messageIds.length === 1 ? '' : 's'}.</b> Check it before sending; nothing is created until you press Send.
+      {chat.draft.suggested_engineer?.name && <> Likely engineer: {chat.draft.suggested_engineer.name}.</>}
+      {chat.draft.missing_information.length > 0 && <> Still needed: {chat.draft.missing_information.join(', ')}.</>}
+      {chat.draft.existing_ticket && <> These messages are already in <Link href={`/requests/${encodeURIComponent(chat.draft.existing_ticket.reference)}`}>{chat.draft.existing_ticket.reference}</Link>; sending again opens that request instead of creating a duplicate.</>}
+    </div>}
     <div className="w-card p">
       <label className="f" htmlFor="title">Short summary *</label>
       <input id="title" className="input" required minLength={3} maxLength={200} value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. Lead export fails in the Intelligence Portal" />

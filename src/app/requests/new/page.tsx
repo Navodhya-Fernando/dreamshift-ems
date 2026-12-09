@@ -4,8 +4,8 @@ import NewRequest from '@/components/itsm/NewRequest';
 
 export const metadata: Metadata = { title: 'New request · DreamShift EMS' };
 
-export default async function NewRequestPage({ searchParams }: { searchParams: Promise<{ type?: string }> }) {
+export default async function NewRequestPage({ searchParams }: { searchParams: Promise<{ type?: string; from?: string }> }) {
   await requireItsmPage();
-  const { type } = await searchParams;
-  return <div className="page-wrapper"><NewRequest initialType={type} /></div>;
+  const { type, from } = await searchParams;
+  return <div className="page-wrapper"><NewRequest initialType={type} fromChat={from === 'chat'} /></div>;
 }
