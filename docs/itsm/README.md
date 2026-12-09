@@ -44,5 +44,6 @@ Access is enforced by the ITSM API and database, not by hiding links.
 
 - Unit tests (`tests/itsm-integration.test.mjs`), `tsc`, lint of changed files and `next build` pass.
 - EMS-signed tokens were checked against a running ITSM service (create + list as an employee).
-- Browser end-to-end tests of these screens still need a MongoDB to sign in against. They are planned
-  for the CI smoke test (which has MongoDB) in the hardening phase.
+- Browser check (Playwright, 9 Dec 2026): real EMS and ITSM on local MongoDB/Postgres with test accounts, desktop
+  and phone, Asia/Colombo. Booking, engineer schedule, assistant, requests, engineering and access screens.
+  Adding these checks to CI (which already starts MongoDB) is still to do.

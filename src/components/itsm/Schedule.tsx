@@ -46,6 +46,9 @@ export function BookTime() {
   const [duration, setDuration] = useState(30);
   const [slots, setSlots] = useState<Slot[] | null>(null);
   const [slot, setSlot] = useState<Slot | null>(null);
+  const [day, setDay] = useState('');
+  // One key per attempt: a double click is safe, and re-booking a slot after cancelling is a new booking.
+  const [attempt, setAttempt] = useState('');
   const [topic, setTopic] = useState('');
   const [ticket, setTicket] = useState('');
   const [busy, setBusy] = useState(false);
@@ -61,7 +64,7 @@ export function BookTime() {
   useEffect(() => {
     if (!who) return;
     let live = true;
-    itsm<{ slots: Slot[] }>(`schedule/engineers/${encodeURIComponent(who.id)}/slots?duration=${duration}&days=14`)
+    itsm<{ slots: Slot[] }>(`schedule/engineers/${encodeURIComponent(who.id)}/slots?duration=${duration}&days=14&limit=400`)
       .then(d => { if (live) setSlots(d.slots); }).catch(e => { if (live) setError(e.message); });
     return () => { live = false; };
   }, [who, duration]);
@@ -76,12 +79,12 @@ export function BookTime() {
     return out;
   }, [slots]);
 
-  const pick = (e: Engineer | null) => { setWho(e); setSlots(null); setSlot(null); setError(''); };
+  const pick = (e: Engineer | null) => { setWho(e); setSlots(null); setSlot(null); setDay(''); setError(''); };
   const book = async () => {
     if (!who || !slot) return;
     setBusy(true); setError('');
     try {
-      const b = await itsm<Booking>('schedule/bookings', { method: 'POST', headers: { 'Idempotency-Key': `${who.id}:${slot.starts_at}` },
+      const b = await itsm<Booking>('schedule/bookings', { method: 'POST', headers: { 'Idempotency-Key': attempt },
         json: { engineer_id: who.id, starts_at: slot.starts_at, duration, topic: topic.trim(), ticket_reference: ticket.trim() || undefined } });
       setDone(b); loadMine();
     } catch (e) {
@@ -102,7 +105,7 @@ export function BookTime() {
       <div style={{ marginTop: 12 }}><button className="btn btn-primary" onClick={restart}>Book another</button></div>
     </div> : <>
       <section className="w-card p" aria-label="Step 1: who">
-        <small style={{ color: 'var(--ink3)' }}>Step 1</small>
+        <small style={{ color: 'var(--ink3)', display: 'block' }}>Step 1</small>
         <div style={{ fontWeight: 650, marginBottom: 8 }}>Who would you like to talk to?</div>
         {error && !who && <div className="w-err" role="alert">{error}</div>}
         {!engineers && !error && <div className="w-empty">Loading…</div>}
@@ -117,7 +120,7 @@ export function BookTime() {
       </section>
 
       {who && <section className="w-card p w-sec" aria-label="Step 2: when">
-        <small style={{ color: 'var(--ink3)' }}>Step 2</small>
+        <small style={{ color: 'var(--ink3)', display: 'block' }}>Step 2</small>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <div style={{ fontWeight: 650 }}>When suits you?</div>
           <div className="w-seg" role="tablist" aria-label="Length">
@@ -127,17 +130,35 @@ export function BookTime() {
         </div>
         {!slots && <div className="w-empty">Finding free times…</div>}
         {slots && !slots.length && <div className="w-empty">{who.name} has no free time in the next two weeks. Try someone else.</div>}
-        {byDay.map(([key, list]) => <div key={key} style={{ marginTop: 12 }}>
-          <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>{dayLabel(list[0].starts_at)}</div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            {list.map(s => <button key={s.starts_at} className={`btn${slot?.starts_at === s.starts_at ? ' btn-primary' : ''}`}
-              aria-pressed={slot?.starts_at === s.starts_at} onClick={() => setSlot(s)}>{timeLabel(s.starts_at)}</button>)}
+        {byDay.length > 0 && <>
+          <div role="tablist" aria-label="Day" style={{ display: 'flex', gap: 6, overflowX: 'auto', margin: '12px 0 4px', paddingBottom: 2 }}>
+            {byDay.slice(0, 10).map(([key, list]) => {
+              const d = new Date(list[0].starts_at), on = (day || byDay[0][0]) === key;
+              return <button key={key} role="tab" aria-selected={on} className={`btn${on ? ' btn-primary' : ''}`}
+                style={{ flex: 'none', flexDirection: 'column', height: 'auto', padding: '6px 12px', lineHeight: 1.2 }}
+                onClick={() => { setDay(key); setSlot(null); }}>
+                <span style={{ fontSize: 12, opacity: .8 }}>{d.toLocaleDateString(undefined, { weekday: 'short' })}</span>
+                <span style={{ fontWeight: 650 }}>{d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</span>
+              </button>;
+            })}
           </div>
-        </div>)}
+          {(() => {
+            const list = (byDay.find(([k]) => k === (day || byDay[0][0])) || byDay[0])[1];
+            const parts: [string, Slot[]][] = [['Morning', list.filter(x => new Date(x.starts_at).getHours() < 12)],
+              ['Afternoon', list.filter(x => new Date(x.starts_at).getHours() >= 12)]];
+            return parts.filter(([, l]) => l.length).map(([label, l]) => <div key={label} style={{ marginTop: 10 }}>
+              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>{label}</div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {l.map(x => <button key={x.starts_at} className={`btn${slot?.starts_at === x.starts_at ? ' btn-primary' : ''}`}
+                  aria-pressed={slot?.starts_at === x.starts_at} onClick={() => { setSlot(x); setAttempt(crypto.randomUUID()); }}>{timeLabel(x.starts_at)}</button>)}
+              </div>
+            </div>);
+          })()}
+        </>}
       </section>}
 
       {who && slot && <section className="w-card p w-sec" aria-label="Step 3: what">
-        <small style={{ color: 'var(--ink3)' }}>Step 3</small>
+        <small style={{ color: 'var(--ink3)', display: 'block' }}>Step 3</small>
         <label className="f" htmlFor="bk-topic" style={{ marginTop: 0 }}>What would you like to talk about?</label>
         <textarea id="bk-topic" className="input" rows={3} maxLength={500} value={topic} onChange={e => setTopic(e.target.value)}
           placeholder="e.g. The newsletter report shows the wrong numbers" />
