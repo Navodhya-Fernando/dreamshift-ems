@@ -58,6 +58,16 @@ test('alerts reach only the recipients ITSM chose, with an EMS path', () => {
   assert.deepEqual(items.map(i => [i.userId, i.link]), [['lead', '/itsm/tickets/DS-9'], ['eng', '/itsm/tickets/DS-9']]);
 });
 
+test('bookings notify both people, never the one who acted', () => {
+  const made = notificationsFor({ ...ev('booking.created', { engineer_id: 'eng', requester_id: 'emp', requester_name: 'Ana',
+    engineer_name: 'Ravi', topic: 'Dashboard help', starts_at: '2026-12-10T04:30:00+00:00' }, 'emp'), entity_type: 'booking' });
+  assert.deepEqual(made.map(i => [i.userId, i.link]), [['eng', '/itsm/schedule']]);
+  assert.match(made[0].message, /Dashboard help on Thu 10 Dec,? 10:00/);
+  const gone = notificationsFor({ ...ev('booking.cancelled', { engineer_id: 'eng', requester_id: 'emp', cancelled_by_name: 'Ravi',
+    topic: 'Dashboard help' }, 'eng'), entity_type: 'booking' });
+  assert.deepEqual(gone.map(i => [i.userId, i.link]), [['emp', '/help/book']]);
+});
+
 import { messageSourceRef } from '../src/lib/itsm/convert.ts';
 test('message selections map to a stable, order-independent source ref', () => {
   const a = messageSourceRef(['b', 'a', 'a']), b = messageSourceRef(['a', 'b']);

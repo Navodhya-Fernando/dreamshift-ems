@@ -6,6 +6,15 @@ export type ItsmEvent = {
 export type InboxItem = { userId: string; type: 'assignment' | 'mention' | 'deadline' | 'system'; title: string; message: string; link: string; dedupeKey: string };
 
 const str = (v: unknown) => (typeof v === 'string' && v ? v : null);
+/** Company time zone for times written into notifications (the inbox has no per-person zone). */
+const DISPLAY_TZ = process.env.ITSM_DISPLAY_TIME_ZONE || 'Asia/Colombo';
+function meetingTime(iso: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return ' on ' + new Intl.DateTimeFormat('en-GB', { timeZone: DISPLAY_TZ, weekday: 'short', day: 'numeric', month: 'short',
+    hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
+}
 
 export function notificationsFor(event: ItsmEvent): InboxItem[] {
   const p = event.payload || {};
@@ -52,6 +61,21 @@ export function notificationsFor(event: ItsmEvent): InboxItem[] {
       let href = '/itsm';
       try { const u = new URL(String(p.link || ''), 'http://ems.local'); href = u.pathname; } catch { /* keep default */ }
       for (const r of recipients.slice(0, 20)) add(r, 'system', String(p.title || 'Service desk alert'), String(p.message || ''), href);
+      break;
+    }
+    case 'booking.created': {
+      const at = meetingTime(str(p.starts_at));
+      add(str(p.engineer_id), 'assignment', `New meeting with ${str(p.requester_name) || 'a colleague'}`,
+        `${String(p.topic || '')}${at}`.trim(), '/itsm/schedule');
+      add(str(p.requester_id), 'system', `Meeting booked with ${str(p.engineer_name) || 'an engineer'}`,
+        `${String(p.topic || '')}${at}`.trim(), '/help/book');
+      break;
+    }
+    case 'booking.cancelled': {
+      const who = str(p.cancelled_by_name) || 'Someone';
+      const msg = `${who} cancelled "${String(p.topic || 'the meeting')}".${p.reason ? ` ${String(p.reason)}` : ''}`;
+      add(str(p.engineer_id), 'system', 'Meeting cancelled', msg, '/itsm/schedule');
+      add(str(p.requester_id), 'system', 'Meeting cancelled', msg, '/help/book');
       break;
     }
     case 'ticket.reopened':

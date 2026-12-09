@@ -19,6 +19,7 @@ This branch only adds the EMS side, and all of it is inert unless `ENABLE_ITSM=t
 | `ITSM_API_BASE_URL` | Base URL of the ITSM service, e.g. `http://localhost:8090`. |
 | `ITSM_JWT_SECRET` | Shared HS256 secret (32+ chars) used to sign user tokens for ITSM. Same value as the service's `ITSM_JWT_SECRET`. |
 | `ITSM_EVENTS_WEBHOOK_SECRET` | HMAC secret the ITSM outbox worker uses to sign events sent to EMS. |
+| `ITSM_DISPLAY_TIME_ZONE` | Optional. Time zone for meeting times written into inbox notifications. Default `Asia/Colombo`. |
 
 ## Screens (only when `ENABLE_ITSM=true`)
 
@@ -32,6 +33,8 @@ This branch only adds the EMS side, and all of it is inert unless `ENABLE_ITSM=t
 | `/help`, `/help/[slug]` | everyone | Plain-language search and published help articles (only those the person may read) |
 | `/itsm/knowledge`, `/itsm/knowledge/[slug]` | ITSM staff | Write articles; send for review, approve (by someone else), make live, take offline; secret warnings |
 | `/itsm/systems`, `/itsm/systems/[code]` | ITSM staff | Systems registry, owners, connections, "if this goes down" impact, confirm unverified entries |
+| `/help/book` | everyone | Talk to an engineer: pick a person, pick a free time, say what it is about; your upcoming meetings with Cancel |
+| `/itsm/schedule` | ITSM staff | Meetings with me, my working hours, time off, recurring work that opens tickets on schedule |
 | `/itsm/access` | service desk admins | Role groups (what each can do, who is in it), one-person allow/block exceptions with end dates, change history. People are picked from the EMS directory via `POST /api/itsm/access/members`; nobody is pre-created |
 
 Sidebar shows **Requests** for everyone and **Engineering** for ITSM staff, only when the flag is on.

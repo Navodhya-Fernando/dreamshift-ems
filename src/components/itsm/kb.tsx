@@ -93,7 +93,7 @@ export function HelpCentre({ initial }: { initial?: ArticleSummary[] | null }) {
 
   return <>
     <div className="w-hd"><div><h1>Help</h1><p>Type your question in your own words. If nothing here helps, ask the tech team.</p></div>
-      <div className="act"><Link href="/requests/new" className="btn btn-primary"><Icon name="plus" size={16} />Ask the tech team</Link></div></div>
+      <div className="act"><Link href="/help/book" className="btn">Talk to an engineer</Link><Link href="/requests/new" className="btn btn-primary"><Icon name="plus" size={16} />Ask the tech team</Link></div></div>
     <Ask />
     <div className="w-card p w-sec">
       <label className="f" htmlFor="help-q" style={{ marginTop: 0 }}>Or search the help articles</label>

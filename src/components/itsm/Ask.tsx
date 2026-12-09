@@ -7,7 +7,8 @@ import { itsm, ItsmError } from './api';
 
 type Citation = { citation: string; label?: string; slug: string | null; title: string };
 type Missing = { key: string; label: string; type: string };
-type Proposal = { proposal_id: string; summary: string; missing_fields: Missing[]; payload: { title: string; description: string } };
+type Proposal = { proposal_id: string; action?: string; summary: string; missing_fields: Missing[];
+  payload: { title?: string; description?: string; engineer_name?: string; starts_at?: string; duration?: number; topic?: string } };
 type Answer = { status: string; answer: string; citations: Citation[]; proposals: Proposal[] };
 
 /** Show [KB-INT-001 v0.1.0, Portal procedure] markers as small numbered links. */
@@ -30,18 +31,23 @@ function ProposalCard({ p, onDone }: { p: Proposal; onDone: (msg: React.ReactNod
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const ready = p.missing_fields.every(m => (values[m.key] || '').trim());
+  const isBooking = p.action === 'create_booking';
   const confirm = async () => {
     setBusy(true); setError('');
     try {
-      const r = await itsm<{ created: boolean; ticket: { reference: string } }>(`assistant/proposals/${p.proposal_id}/confirm`,
-        { method: 'POST', json: { form_data: values } });
+      const r = await itsm<{ created: boolean; ticket?: { reference: string }; booking?: { starts_at: string; engineer_name: string } }>(
+        `assistant/proposals/${p.proposal_id}/confirm`, { method: 'POST', json: isBooking ? {} : { form_data: values } });
+      if (r.booking) { onDone(<>Booked with {r.booking.engineer_name}, {new Date(r.booking.starts_at).toLocaleString(undefined, { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })}. See <Link href="/help/book">your meetings</Link>.</>); return; }
+      if (!r.ticket) throw new Error('Unexpected reply');
       onDone(<>{r.created ? 'Request sent: ' : 'This is already being handled in '}<Link href={`/requests/${encodeURIComponent(r.ticket.reference)}`}>{r.ticket.reference}</Link>.</>);
     } catch (e) { setError((e as ItsmError).message); setBusy(false); }
   };
   const cancel = async () => { await itsm(`assistant/proposals/${p.proposal_id}/cancel`, { method: 'POST' }).catch(() => {}); onDone('Okay, nothing was sent.'); };
-  return <div className="w-card p" style={{ marginTop: 10 }} role="group" aria-label="Request draft">
-    <small style={{ color: 'var(--ink3)' }}>Draft request, not sent yet</small>
+  return <div className="w-card p" style={{ marginTop: 10 }} role="group" aria-label={isBooking ? 'Meeting draft' : 'Request draft'}>
+    <small style={{ color: 'var(--ink3)' }}>{isBooking ? 'Meeting, not booked yet' : 'Draft request, not sent yet'}</small>
     <div style={{ fontWeight: 650, margin: '2px 0 6px' }}>{p.summary}</div>
+    {isBooking && p.payload.starts_at && <div style={{ color: 'var(--ink2)', marginBottom: 6 }}>
+      {new Date(p.payload.starts_at).toLocaleString(undefined, { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })} · {p.payload.duration} min</div>}
     {p.missing_fields.map(m => <div key={m.key}>
       <label className="f" htmlFor={`m-${m.key}`}>{m.label} *</label>
       <input id={`m-${m.key}`} className="input" type={m.type === 'date' ? 'date' : 'text'} value={values[m.key] || ''}
@@ -49,7 +55,7 @@ function ProposalCard({ p, onDone }: { p: Proposal; onDone: (msg: React.ReactNod
     </div>)}
     {error && <div className="w-err" role="alert" style={{ marginTop: 8 }}>{error}</div>}
     <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-      <button className="btn btn-primary" disabled={busy || !ready} onClick={confirm}>{busy ? 'Sending…' : 'Confirm and send'}</button>
+      <button className="btn btn-primary" disabled={busy || !ready} onClick={confirm}>{busy ? 'Sending…' : isBooking ? 'Confirm and book' : 'Confirm and send'}</button>
       <button className="btn" disabled={busy} onClick={cancel}>Not now</button>
     </div>
   </div>;
