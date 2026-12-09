@@ -351,3 +351,5 @@ button.w-row { width: 100%; text-align: left; }
 .kb-body code { background: var(--well); padding: 1px 5px; border-radius: 5px; font-size: 13px; }
 .kb-code { background: var(--well); padding: 10px 12px; border-radius: 8px; overflow-x: auto; font-size: 13px; margin: 0 0 10px; }
 .kb-body a { text-decoration: underline; }
+.kb-cite { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; margin: 0 2px;
+  border-radius: 9px; background: var(--acc-soft); color: var(--acc-ink); font-size: 11px; font-weight: 650; vertical-align: 2px; text-decoration: none !important; }

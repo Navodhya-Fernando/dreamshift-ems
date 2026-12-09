@@ -4,6 +4,7 @@ import { Fragment, useEffect, useState } from 'react';
 import Link from 'next/link';
 import Icon from '@/components/ui/Icon';
 import { fmtDate, itsm, ItsmError } from './api';
+import Ask from './Ask';
 
 export type Finding = { kind: string; severity: 'block' | 'warn'; line: number };
 export type ArticleVersion = { version: number; title: string; status: string; change_note: string; author_id: string | null; reviewer_id: string | null; sensitive_findings: Finding[]; created_at: string; published_at: string | null };
@@ -93,9 +94,10 @@ export function HelpCentre({ initial }: { initial?: ArticleSummary[] | null }) {
   return <>
     <div className="w-hd"><div><h1>Help</h1><p>Type your question in your own words. If nothing here helps, ask the tech team.</p></div>
       <div className="act"><Link href="/requests/new" className="btn btn-primary"><Icon name="plus" size={16} />Ask the tech team</Link></div></div>
-    <div className="w-card p">
-      <label className="f" htmlFor="help-q" style={{ marginTop: 0 }}>What do you need help with?</label>
-      <input id="help-q" className="input kb-big" type="search" autoFocus placeholder="e.g. reset my email password" value={q} onChange={e => setQ(e.target.value)} />
+    <Ask />
+    <div className="w-card p w-sec">
+      <label className="f" htmlFor="help-q" style={{ marginTop: 0 }}>Or search the help articles</label>
+      <input id="help-q" className="input" type="search" placeholder="e.g. reset my email password" value={q} onChange={e => setQ(e.target.value)} />
     </div>
     <div className="w-card w-sec" aria-live="polite">
       {error && <div className="w-err" role="alert">{error}</div>}

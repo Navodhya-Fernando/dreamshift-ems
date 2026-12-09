@@ -46,6 +46,14 @@ export function notificationsFor(event: ItsmEvent): InboxItem[] {
       add(requester, 'system', `${ref} is closed`, 'Thanks for confirming.');
       add(assignee, 'system', `${ref} is closed`, 'The request was confirmed and closed.', engineerLink);
       break;
+    case 'alert.raised': {
+      // From the ITSM alerting agent. Recipients were chosen by ITSM code, not by the model.
+      const recipients = Array.isArray(p.recipients) ? p.recipients.filter((x): x is string => typeof x === 'string') : [];
+      let href = '/itsm';
+      try { const u = new URL(String(p.link || ''), 'http://ems.local'); href = u.pathname; } catch { /* keep default */ }
+      for (const r of recipients.slice(0, 20)) add(r, 'system', String(p.title || 'Service desk alert'), String(p.message || ''), href);
+      break;
+    }
     case 'ticket.reopened':
       add(assignee, 'assignment', `${ref} was reopened`, String(p.reason || ''), engineerLink);
       break;

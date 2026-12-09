@@ -52,6 +52,12 @@ test('confirmation request and unknown events', () => {
   assert.deepEqual(notificationsFor(ev('something.else', {})), []);
 });
 
+test('alerts reach only the recipients ITSM chose, with an EMS path', () => {
+  const items = notificationsFor({ ...ev('alert.raised', { title: 'Urgent DS-9 has no engineer', message: 'P1', recipients: ['lead', 7, 'eng'],
+    link: 'http://localhost:3000/itsm/tickets/DS-9' }, null), entity_type: 'alert' });
+  assert.deepEqual(items.map(i => [i.userId, i.link]), [['lead', '/itsm/tickets/DS-9'], ['eng', '/itsm/tickets/DS-9']]);
+});
+
 import { messageSourceRef } from '../src/lib/itsm/convert.ts';
 test('message selections map to a stable, order-independent source ref', () => {
   const a = messageSourceRef(['b', 'a', 'a']), b = messageSourceRef(['a', 'b']);
