@@ -32,7 +32,8 @@ export async function getMyWork(userId: string): Promise<MyWork> {
   const today = new Date(now); today.setHours(0, 0, 0, 0);
   const uid = oid(userId);
 
-  const [openRaw, doneRaw, projectsRaw, time] = await Promise.all([
+  // One round trip: workspace names and people load alongside the tasks (both are small, whole collections).
+  const [openRaw, doneRaw, projectsRaw, time, workspaces, people] = await Promise.all([
     Task.collection.find({ ...assignedTo(userId), status: { $nin: DONE_FORMS } }, { projection: TASK_FIELDS }).sort({ dueDate: 1 }).limit(1000).toArray() as Promise<Doc[]>,
     Task.collection.find({ $and: [assignedTo(userId), { status: { $in: DONE_FORMS } }, { $or: [{ endDate: { $gte: doneSince } }, { updatedAt: { $gte: doneSince } }] }] }, { projection: TASK_FIELDS }).sort({ updatedAt: -1 }).limit(200).toArray() as Promise<Doc[]>,
     Project.collection.find({}, { projection: { name: 1, workspaceId: 1, workspace_id: 1, taskStatuses: 1, status: 1 } }).sort({ name: 1 }).toArray() as Promise<Doc[]>,
@@ -40,13 +41,10 @@ export async function getMyWork(userId: string): Promise<MyWork> {
       { $match: { userId: uid, startTime: { $gte: startOfWeek(now) } } },
       { $group: { _id: null, week: { $sum: '$durationSeconds' }, today: { $sum: { $cond: [{ $gte: ['$startTime', today] }, '$durationSeconds', 0] } } } },
     ]).toArray() : Promise.resolve([]),
-  ]);
-
-  const wsIds = [...new Set(projectsRaw.map(p => String(p.workspaceId || p.workspace_id || '')).filter(Boolean))];
-  const [workspaces, people] = await Promise.all([
-    Workspace.collection.find({ _id: { $in: wsIds.map(oid).filter(Boolean) as mongoose.Types.ObjectId[] } }, { projection: { name: 1 } }).toArray(),
+    Workspace.collection.find({}, { projection: { name: 1 } }).toArray(),
     loadPeople(),
   ]);
+
   const wsName = new Map(workspaces.map(w => [String(w._id), String(w.name || 'Workspace')]));
   const projects: MyProject[] = projectsRaw.map(p => ({
     id: String(p._id), name: String(p.name || 'Untitled project'), workspaceName: wsName.get(String(p.workspaceId || p.workspace_id || '')) || 'Workspace',

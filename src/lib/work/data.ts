@@ -10,7 +10,7 @@ import { getAccessibleWorkspaceIds, hasWorkspaceAccess } from '@/lib/tenancy';
 import { hasWorkspacePermission } from '@/lib/roles.server';
 import { DEFAULT_PROJECT_TASK_STATUSES, normalizeProjectTaskStatuses, normalizeTaskStatusForProject } from '@/lib/taskStatuses';
 import { isDoneStatus, isOverdue, normalizePriority, projectHealth, statsFor, workspaceHealth } from './metrics';
-import type { Person, ProjectDetail, ProjectSummary, StatusOption, TaskItem, WorkspaceDetail, WorkspaceMemberItem, WorkspaceSummary } from './types';
+import type { Person, ProjectDetail, ProjectStats, ProjectSummary, StatusOption, TaskItem, WorkspaceDetail, WorkspaceMemberItem, WorkspaceSummary } from './types';
 import { demoProjectDetail, demoWorkspaceDetail, demoWorkspaces, isDemoMode } from './demo';
 
 type Doc = Record<string, unknown> & { _id: mongoose.Types.ObjectId };
@@ -67,6 +67,52 @@ async function tasksForProjects(projects: Doc[]) {
     byProject.get(pid)?.push(toTask(t, statusesById.get(pid) || DEFAULT_PROJECT_TASK_STATUSES));
   }
   return byProject;
+}
+
+type StatusGroup = { pid: string; status: string; n: number; overdue: number; time: number; partial: number };
+
+/**
+ * Project stats computed inside MongoDB: one row per (project, stored status) instead of every task.
+ * Same rules as statsFor (status normalised per project, overdue = due before today in UTC, open tasks'
+ * subtask progress counts 80%), so the numbers on the page do not change; only the transfer shrinks.
+ */
+async function statusGroupsForProjects(projects: Doc[]): Promise<StatusGroup[]> {
+  if (!projects.length) return [];
+  const now = new Date();
+  const todayUtc = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const due = { $convert: { input: { $ifNull: ['$dueDate', '$due_date'] }, to: 'date', onError: null, onNull: null } };
+  const subs = { $cond: [{ $isArray: '$subtasks' }, '$subtasks', []] };
+  const rows = await Task.collection.aggregate<{ _id: { p: unknown; s: unknown }; n: number; overdue: number; time: number; partial: number }>([
+    { $match: { projectId: anyIdForm(projects.map(p => p._id)) } },
+    { $group: {
+      _id: { p: { $ifNull: ['$projectId', '$project_id'] }, s: '$status' },
+      n: { $sum: 1 },
+      overdue: { $sum: { $cond: [{ $and: [{ $ne: [due, null] }, { $lt: [due, todayUtc] }] }, 1, 0] } },
+      time: { $sum: { $convert: { input: '$timeSpent', to: 'double', onError: 0, onNull: 0 } } },
+      partial: { $sum: { $cond: [{ $gt: [{ $size: subs }, 0] }, { $multiply: [0.8, { $divide: [
+        { $size: { $filter: { input: subs, as: 'x', cond: { $or: [{ $eq: ['$$x.isCompleted', true] }, { $eq: ['$$x.completed', true] }] } } } },
+        { $size: subs }] }] }, 0] } },
+    } },
+  ]).toArray();
+  return rows.map(r => ({ pid: String(r._id.p || ''), status: String(r._id.s || 'TODO'), n: r.n, overdue: r.overdue, time: r.time, partial: r.partial }));
+}
+
+/** statsFor, but from status groups (see statusGroupsForProjects). */
+function statsFromGroups(groups: StatusGroup[], statusesOf: (pid: string) => StatusOption[]): ProjectStats {
+  let total = 0, done = 0, overdue = 0, blocked = 0, timeSpent = 0, partial = 0;
+  for (const g of groups) {
+    const status = normalizeTaskStatusForProject(g.status.replace(/\s+/g, '_'), statusesOf(g.pid));
+    total += g.n; timeSpent += g.time;
+    if (isDoneStatus(status)) { done += g.n; continue; }
+    overdue += g.overdue; partial += g.partial;
+    if (status.toUpperCase() === 'BLOCKED') blocked += g.n;
+  }
+  return { total, done, open: total - done, overdue, blocked, timeSpent, progress: total ? Math.round(((done + partial) / total) * 100) : 0 };
+}
+
+function summarizeProjectFromStats(p: Doc, stats: ProjectStats): ProjectSummary {
+  const base = { id: String(p._id), name: String(p.name || 'Untitled project'), description: p.description ? String(p.description) : undefined, deadline: iso(p.deadline || p.end_date), status: String(p.status || 'ACTIVE').toUpperCase() === 'CLOSED' ? 'CLOSED' as const : 'ACTIVE' as const, ownerId: p.ownerId ? String(p.ownerId) : undefined, stats };
+  return { ...base, health: projectHealth(base) };
 }
 
 async function membershipsFor(workspaceIds: string[]) {
@@ -192,17 +238,22 @@ export async function getProjectDirectory(userId: string): Promise<{ workspaces:
     return { people, workspaces: workspaces.map(w => ({ id: w.id, name: w.name, projects: demoWorkspaceDetail(w.id)?.projects || [] })) };
   }
   await dbConnect();
-  const ids = await getAccessibleWorkspaceIds(userId);
+  const [ids, people] = await Promise.all([getAccessibleWorkspaceIds(userId), loadPeople()]);
   const [workspaces, projects] = await Promise.all([
     Workspace.collection.find({ _id: { $in: ids.map(oid).filter(Boolean) as mongoose.Types.ObjectId[] } }, { projection: { name: 1 } }).sort({ name: 1 }).toArray() as Promise<Doc[]>,
     Project.collection.find({ workspaceId: anyIdForm(ids) }, { projection: { name: 1, description: 1, workspaceId: 1, workspace_id: 1, deadline: 1, end_date: 1, status: 1, taskStatuses: 1, ownerId: 1 } }).sort({ updatedAt: -1 }).toArray() as Promise<Doc[]>,
   ]);
-  const [tasksByProject, people] = await Promise.all([tasksForProjects(projects), loadPeople()]);
+  const groups = await statusGroupsForProjects(projects);
+  const statusesById = new Map(projects.map(p => [String(p._id), normalizeProjectTaskStatuses(p.taskStatuses || DEFAULT_PROJECT_TASK_STATUSES)]));
+  const statusesOf = (pid: string) => statusesById.get(pid) || DEFAULT_PROJECT_TASK_STATUSES;
+  const groupsByProject = new Map<string, StatusGroup[]>();
+  for (const g of groups) groupsByProject.set(g.pid, [...(groupsByProject.get(g.pid) || []), g]);
   return {
     people,
     workspaces: workspaces.map(w => ({
       id: String(w._id), name: String(w.name || 'Workspace'),
-      projects: projects.filter(p => String(p.workspaceId || p.workspace_id) === String(w._id)).map(p => summarizeProject(p, tasksByProject.get(String(p._id)) || [])),
+      projects: projects.filter(p => String(p.workspaceId || p.workspace_id) === String(w._id))
+        .map(p => summarizeProjectFromStats(p, statsFromGroups(groupsByProject.get(String(p._id)) || [], statusesOf))),
     })),
   };
 }
