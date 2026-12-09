@@ -39,6 +39,7 @@ type MessagePayloadShape = {
   editedAt?: unknown;
   deletedAt?: unknown;
   replyToMessageId?: unknown;
+  card?: unknown;
   reactions?: Array<{ emoji: string; userId: mongoose.Types.ObjectId; createdAt?: Date }>;
   createdAt?: unknown;
   updatedAt?: unknown;
@@ -65,6 +66,7 @@ function toMessagePayload(message: MessagePayloadShape) {
           createdAt: reaction.createdAt || null,
         }))
       : [],
+    card: message.card || null,
     createdAt: message.createdAt,
     updatedAt: message.updatedAt,
   };

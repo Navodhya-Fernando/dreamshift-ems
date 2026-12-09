@@ -51,3 +51,11 @@ test('confirmation request and unknown events', () => {
   assert.equal(notificationsFor(ev('ticket.status_changed', { reference: 'DS-1', requester_id: 'req', to: 'awaiting_confirmation' }))[0].title, 'Please confirm DS-1 is done');
   assert.deepEqual(notificationsFor(ev('something.else', {})), []);
 });
+
+import { messageSourceRef } from '../src/lib/itsm/convert.ts';
+test('message selections map to a stable, order-independent source ref', () => {
+  const a = messageSourceRef(['b', 'a', 'a']), b = messageSourceRef(['a', 'b']);
+  assert.equal(a, b);
+  assert.match(a, /^ems-msg:[a-f0-9]{32}$/);
+  assert.notEqual(a, messageSourceRef(['a']));
+});

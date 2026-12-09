@@ -13,6 +13,8 @@ export interface IMessage extends Document {
   deletedAt?: Date | null;
   replyToMessageId?: mongoose.Types.ObjectId | null;
   reactions?: Array<{ emoji: string; userId: mongoose.Types.ObjectId; createdAt?: Date }>;
+  /** Optional rich card, e.g. a linked ITSM ticket. Absent on all existing messages. */
+  card?: { kind: 'itsm_ticket'; reference: string; title: string; href: string } | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -30,6 +32,7 @@ const MessageSchema: Schema = new Schema(
     editedAt: { type: Date, default: null },
     deletedAt: { type: Date, default: null },
     replyToMessageId: { type: Schema.Types.ObjectId, ref: 'Message', default: null },
+    card: { type: Schema.Types.Mixed, default: undefined },
     reactions: [
       {
         emoji: { type: String, required: true },

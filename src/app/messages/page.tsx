@@ -6,6 +6,7 @@ import { Check, CheckCheck, Hash, Plus, RefreshCw, Reply, Search, Send, Smile, S
 import { useCachedApi } from '@/lib/useCachedApi';
 import { toastError } from '@/lib/toast';
 import './messages.css';
+import { ConvertBar, TicketCardView, useItsmEnabled, type TicketCard } from '@/components/itsm/chat';
 
 type PresenceStatus = 'ONLINE' | 'AWAY' | 'OFFLINE';
 
@@ -82,6 +83,7 @@ type MessageItem = {
   deletedAt: string | null;
   replyToMessageId: string | null;
   reactions: Array<{ emoji: string; userId: string; createdAt: string | null }>;
+  card?: TicketCard | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -106,6 +108,7 @@ type ApiMessage = {
   deletedAt?: unknown;
   replyToMessageId?: unknown;
   reactions?: ApiReaction[];
+  card?: unknown;
   createdAt?: unknown;
   updatedAt?: unknown;
 };
@@ -308,6 +311,8 @@ export default function MessagesPage() {
   const [groupName, setGroupName] = useState('');
   const [groupMemberIds, setGroupMemberIds] = useState<string[]>([]);
   const [streamHealthy, setStreamHealthy] = useState(true);
+  const itsmEnabled = useItsmEnabled();
+  const [picking, setPicking] = useState<string[] | null>(null); // message ids selected for a new request
   const refreshTimerRef = useRef<number | null>(null);
   const queuedRefreshRef = useRef({ summaries: false, conversations: false, thread: false });
 
@@ -554,6 +559,7 @@ export default function MessagesPage() {
           createdAt: reaction.createdAt ? String(reaction.createdAt) : null,
         }))
       : [],
+    card: message.card && typeof message.card === 'object' && (message.card as TicketCard).kind === 'itsm_ticket' ? message.card as TicketCard : null,
     createdAt: String(message.createdAt || new Date().toISOString()),
     updatedAt: String(message.updatedAt || new Date().toISOString()),
   }), []);
@@ -1057,7 +1063,10 @@ export default function MessagesPage() {
                 const replySource = message.replyToMessageId ? replyLookup.get(message.replyToMessageId) : null;
 
                 return (
-                  <article key={message._id} className={`message-row ${isSelf ? 'self' : 'other'}`}>
+                  <article key={message._id} className={`message-row ${isSelf ? 'self' : 'other'}`}
+                    onClick={picking && !message.deletedAt ? () => setPicking(p => p && (p.includes(message._id) ? p.filter(x => x !== message._id) : [...p, message._id])) : undefined}
+                    style={picking ? { cursor: 'pointer', outline: picking.includes(message._id) ? '2px solid var(--acc)' : undefined, borderRadius: 14 } : undefined}>
+                    {picking && !message.deletedAt ? <input type="checkbox" aria-label="Include this message in the request" checked={picking.includes(message._id)} readOnly style={{ alignSelf: 'center', margin: '0 6px' }} /> : null}
                     {!isSelf ? <Avatar className="message-avatar" name={sender} url={resolveAvatarUrl(senderProfile)} /> : null}
                     <div className={`message-bubble ${isSelf ? 'self' : 'other'} ${message.deletedAt ? 'deleted' : ''}`}>
                       <div className="message-meta-row">
@@ -1073,6 +1082,7 @@ export default function MessagesPage() {
                       ) : null}
 
                       <div className="message-content">{message.deletedAt ? 'This message was deleted.' : renderMessageContent(message.content)}</div>
+                      {message.card && !message.deletedAt ? <TicketCardView card={message.card} /> : null}
 
                       {message.reactions.length > 0 ? (
                         <div className="reaction-row">
@@ -1101,6 +1111,11 @@ export default function MessagesPage() {
                         <button className="message-action-button" type="button" onClick={() => setReactionTarget(reactionTarget === message._id ? null : message._id)} aria-label="React">
                           <Smile size={13} />
                         </button>
+                        {itsmEnabled && !message.deletedAt && !picking ? (
+                          <button className="message-action-button" type="button" onClick={() => setPicking([message._id])} aria-label="Create a request from this message" title="Create a request">
+                            <Plus size={13} />
+                          </button>
+                        ) : null}
                         {isSelf ? (
                           <>
                             <button className="message-action-button" type="button" onClick={() => editMessage(message)} aria-label="Edit">
@@ -1131,6 +1146,8 @@ export default function MessagesPage() {
           </div>
         </section>
 
+        {picking && activeThreadKey ? <ConvertBar selected={picking} onCancel={() => setPicking(null)}
+          thread={selectedConversationId ? { conversationId: selectedConversationId } : { peerUserId: selectedUserId }} /> : null}
         {activeThreadKey ? <footer className="composer-shell">
           {replyTarget ? (
             <div className="composer-context">
