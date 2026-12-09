@@ -38,7 +38,7 @@ export default function EngineeringOverview({ initial }: { initial?: Record<stri
   return <>
     <div className="w-hd">
       <div><h1>Engineering</h1><p>Requests, incidents and team capacity for Technology &amp; Solutions Engineering.</p></div>
-      <div className="act"><Link className="btn" href="/itsm/tickets">All tickets</Link><Link className="btn btn-primary" href="/requests/new">New ticket</Link></div>
+      <div className="act"><Link className="btn" href="/itsm/knowledge">Help articles</Link><Link className="btn" href="/itsm/systems">Systems</Link><Link className="btn" href="/itsm/tickets">All tickets</Link><Link className="btn btn-primary" href="/requests/new">New ticket</Link></div>
     </div>
     {!d ? <div className="w-empty">Loading…</div> : <>
       <div className="w-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))' }}>

@@ -4,7 +4,7 @@ import { currentItsmIdentity, itsmConfig, itsmFetch, ItsmAccessError } from '@/l
 
 // Backend-for-frontend proxy to the ITSM service (docs/itsm ADR-002). The browser never holds an
 // ITSM token; every call is re-authorised here. Disabled (404) unless ENABLE_ITSM=true.
-const ALLOWED_ROOTS = new Set(['tickets', 'catalogue', 'dashboard', 'admin']);
+const ALLOWED_ROOTS = new Set(['tickets', 'catalogue', 'dashboard', 'admin', 'knowledge', 'systems']);
 const MAX_BODY_BYTES = 256 * 1024;
 const FORWARD_HEADERS = ['content-type', 'idempotency-key', 'x-correlation-id'];
 

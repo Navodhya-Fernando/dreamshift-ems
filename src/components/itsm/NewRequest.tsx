@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { itsm, ItsmError, type Category, type FormField, type RequestType, type Ticket } from './api';
 import { DRAFT_KEY } from './chat';
+import { ArticleSuggestions } from './kb';
 
 type ChatDraft = {
   draft: { request_type: string; title: string; description: string; missing_information: string[]; method: string;
@@ -121,6 +122,7 @@ export default function NewRequest({ initialType, fromChat = false }: { initialT
     <div className="w-card p">
       <label className="f" htmlFor="title">Short summary *</label>
       <input id="title" className="input" required minLength={3} maxLength={200} value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. Lead export fails in the Intelligence Portal" />
+      {!chat && <ArticleSuggestions text={title} />}
       {type.form_schema.map(f => <Field key={f.key} f={f} value={form[f.key]} error={errors[f.key]} onChange={v => setForm(s => ({ ...s, [f.key]: v }))} />)}
       <label className="f" htmlFor="desc">Anything else we should know?</label>
       <textarea id="desc" className="input" rows={4} value={description} onChange={e => setDescription(e.target.value)} />

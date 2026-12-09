@@ -340,3 +340,14 @@ button.w-row { width: 100%; text-align: left; }
 .w-timeline li::before { content: ''; position: absolute; left: -17px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--card2); border: 2px solid var(--gray); }
 .w-timeline li.now::before { border-color: var(--acc); background: var(--acc); }
 .w-timeline small { color: var(--ink3); font-size: 12.5px; }
+
+/* ITSM help articles */
+.kb-big { font-size: 17px; padding: 12px 14px; }
+.kb-body { font-size: 15px; line-height: 1.65; color: var(--ink); }
+.kb-body h2 { font-size: 18px; font-weight: 700; margin: 18px 0 6px; }
+.kb-body h3, .kb-body h4 { font-size: 16px; font-weight: 650; margin: 14px 0 4px; }
+.kb-body p, .kb-body ul, .kb-body ol { margin: 0 0 10px; }
+.kb-body ul, .kb-body ol { padding-left: 22px; }
+.kb-body code { background: var(--well); padding: 1px 5px; border-radius: 5px; font-size: 13px; }
+.kb-code { background: var(--well); padding: 10px 12px; border-radius: 8px; overflow-x: auto; font-size: 13px; margin: 0 0 10px; }
+.kb-body a { text-decoration: underline; }

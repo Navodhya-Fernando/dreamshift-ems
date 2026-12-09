@@ -37,7 +37,7 @@ type WorkspaceLite = { id: string; name: string; projectsCount: number };
 function withItsm(groups: typeof GROUPS, enabled: boolean, staff: boolean) {
   if (!enabled) return groups;
   return groups.map(g => g.label === 'Workspace'
-    ? { ...g, items: [...g.items, { label: 'Requests', path: '/requests', icon: 'help' as IconName }, ...(staff ? [{ label: 'Engineering', path: '/itsm', icon: 'board' as IconName }] : [])] }
+    ? { ...g, items: [...g.items, { label: 'Requests', path: '/requests', icon: 'help' as IconName }, { label: 'Help', path: '/help', icon: 'info' as IconName }, ...(staff ? [{ label: 'Engineering', path: '/itsm', icon: 'board' as IconName }] : [])] }
     : g);
 }
 function useItsmStaff(enabled: boolean) {
